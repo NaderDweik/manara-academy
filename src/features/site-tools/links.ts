@@ -7,4 +7,5 @@ export const toolLinks: ToolLink[] = [
   { hash: '#/privacy', en: 'Your data', ar: 'بياناتك' },
   { hash: '#/class-notes', en: 'Class notes', ar: 'ملاحظات الحصة' },
   { hash: '#/badges', en: 'Badges', ar: 'الشارات' },
+  { hash: '#/recap', en: 'Term recap', ar: 'ملخص الفصل' },
 ];

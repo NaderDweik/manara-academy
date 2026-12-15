@@ -1,0 +1,217 @@
+---
+// View #/recap: a term recap card for this year or the one before, saved as a picture drawn in the page's language.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+<section class="mn-view kt-view" data-view="recap" aria-labelledby="mn-h-recap" data-tr data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-recap" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap tr">
+    <div class="tr-controls">
+      <label class="kt-field">{s.year}
+        <select data-tr-year></select>
+      </label>
+      <button class="mn-btn mn-btn--amber" type="button" data-tr-download>{s.download}</button>
+    </div>
+    <p class="kt-status" role="status" aria-live="polite" data-tr-status></p>
+
+    <article class="tr-card" data-tr-card aria-labelledby="tr-card-title">
+      <div class="tr-card__top">
+        <p class="tr-card__brand">{s.brand}</p>
+        <p class="tr-card__sample" data-tr-sample hidden>{s.cardExample}</p>
+      </div>
+      <h2 class="tr-card__title" id="tr-card-title">{s.cardTitle} <span data-tr-year-out></span></h2>
+      <div class="tr-card__cols">
+        <div>
+          <p class="tr-card__num" data-tr-hours></p>
+          <p class="tr-card__label">{s.hours}</p>
+        </div>
+        <div>
+          <p class="tr-card__num" data-tr-streak></p>
+          <p class="tr-card__label">{s.streak}</p>
+        </div>
+      </div>
+      <div class="tr-beads" data-tr-beads aria-hidden="true"></div>
+      <div class="tr-cards">
+        <p class="tr-card__label">{s.cards} <span data-tr-cards-of></span></p>
+        <div class="tr-bar" aria-hidden="true"><span data-tr-bar></span></div>
+      </div>
+    </article>
+    <p class="tr-note" data-tr-note></p>
+    <p class="tr-example" data-tr-example hidden>{s.example}</p>
+  </div>
+</section>
+
+<style is:global>
+  .tr { display: grid; gap: 18px; }
+  .tr-controls { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; }
+  .tr-controls .kt-field { min-width: 180px; margin: 0; }
+  .tr-card { position: relative; display: grid; gap: 22px; padding: clamp(22px, 4vw, 38px); border: 2px solid var(--ink, currentColor); border-radius: 22px; background: var(--paper, transparent); color: var(--ink, currentColor); box-shadow: 8px 8px 0 var(--ink, currentColor); max-width: 640px; }
+  .tr-card__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+  .tr-card__brand { margin: 0; font-weight: 800; letter-spacing: .04em; font-size: 14px; }
+  .tr-card__sample { margin: 0; padding: 4px 12px; border: 2px solid currentColor; border-radius: 99px; color: inherit; font-weight: 800; font-size: 13px; }
+  .tr-card__title { margin: 0; font-size: clamp(1.4rem, 4vw, 2.2rem); font-weight: 800; line-height: 1.15; }
+  .tr-card__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .tr-card__num { margin: 0; font-size: clamp(2.6rem, 9vw, 4.6rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .tr-card__label { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.4; }
+  .tr-beads { display: flex; flex-wrap: wrap; gap: 8px; min-height: 22px; }
+  .tr-beads span { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink, currentColor); background: var(--amber, #ffbf3c); }
+  .tr-cards .tr-card__label { margin: 0 0 8px; }
+  .tr-bar { height: 16px; border: 2px solid var(--ink, currentColor); border-radius: 99px; overflow: hidden; }
+  .tr-bar > span { display: block; height: 100%; background: var(--amber, #ffbf3c); }
+  .tr-note, .tr-example { margin: 0; font-size: 14px; line-height: 1.55; }
+  .tr-example { font-weight: 700; }
+  .tr-card[data-sample] .tr-card__num { opacity: .6; }
+</style>
+
+<script>
+  import { hoursOf, recapFor, yearChoices, type Raw, type Recap } from './logic';
+  import { ar, en } from './strings';
+  import { todayKey } from '../flashcards/logic';
+
+  const root = document.querySelector<HTMLElement>('[data-tr]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const s = lang === 'ar' ? ar : en;
+    const $ = <T extends HTMLElement = HTMLElement>(n: string) => root.querySelector<T>(`[data-tr-${n}]`)!;
+    const [yearSel, download, status, card, note] = [$<HTMLSelectElement>('year'), $<HTMLButtonElement>('download'), $('status'), $('card'), $('note')];
+    const [sample, example, beads, hours, streak] = [$('sample'), $('example'), $('beads'), $('hours'), $('streak')];
+    const [yearOut, casOf, bar] = [$('year-out'), $('cards-of'), $('bar')];
+
+    const raw = (): Raw => {
+      const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+      return { daily: get('manara:daily'), cards: get('manara:flashcards'), focus: get('manara:focus-log') };
+    };
+
+    let current: Recap;
+    const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+
+    const show = () => {
+      const year = Number(yearSel.value);
+      current = recapFor(raw(), year);
+      card.toggleAttribute('data-sample', current.sample);
+      sample.hidden = !current.sample;
+      example.hidden = !current.sample;
+      yearOut.textContent = String(current.year);
+      hours.textContent = hoursOf(current.minutes);
+      streak.textContent = String(current.streak);
+      const lit = Math.min(current.streak, 42);
+      beads.replaceChildren(...Array.from({ length: lit }, () => {
+        const b = document.createElement('span');
+        b.className = 'tr-bead-on';
+        return b;
+      }));
+      const pct = current.total ? Math.round((current.known / current.total) * 100) : 0;
+      bar.style.width = `${pct}%`;
+      casOf.textContent = fill(s.cardsOf, { k: current.known, n: current.total });
+      note.textContent = s.cardsNote;
+    };
+
+    // Years are read from today, when the page is opened.
+    const years = yearChoices(new Date());
+    yearSel.replaceChildren(...years.map((y) => {
+      const o = document.createElement('option');
+      o.value = String(y);
+      o.textContent = String(y);
+      return o;
+    }));
+    yearSel.addEventListener('change', () => { status.textContent = ''; show(); });
+    show();
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/recap')) { status.textContent = ''; show(); } });
+
+    const drawCard = async (r: Recap): Promise<Blob | null> => {
+      await Promise.allSettled([
+        document.fonts.load('800 120px "Bricolage Grotesque"'),
+        document.fonts.load('800 120px "Changa"'),
+        document.fonts.load('700 40px "Nunito"'),
+        document.fonts.load('700 40px "Cairo"'),
+      ]);
+      await document.fonts.ready;
+      const W = 1080;
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = W;
+      const g = c.getContext('2d');
+      if (!g) return null;
+      const rtl = lang === 'ar';
+      const X = (x: number) => (rtl ? W - x : x);
+      const head = rtl ? '"Changa", "Cairo", sans-serif' : '"Bricolage Grotesque", sans-serif';
+      const body = rtl ? '"Cairo", sans-serif' : '"Nunito", sans-serif';
+      const INK = '#16264a', AMBER = '#ffbf3c', PAPER = '#fbf7ec', CORAL = '#ff6f5e', MUTE = '#4d5874';
+      const text = (t: string, x: number, y: number, font: string, color = INK) => {
+        g.font = font;
+        g.fillStyle = color;
+        g.textAlign = rtl ? 'right' : 'left';
+        g.textBaseline = 'alphabetic';
+        g.fillText(t, X(x), y);
+      };
+      g.fillStyle = PAPER;
+      g.fillRect(0, 0, W, W);
+      g.strokeStyle = INK;
+      g.lineWidth = 24;
+      g.strokeRect(12, 12, W - 24, W - 24);
+      text(s.brand, 90, 120, `800 34px ${body}`);
+      text(`${s.cardTitle} ${r.year}`, 90, 250, `800 96px ${head}`);
+      if (r.sample) {
+        const bx = rtl ? W - 90 - 360 : 90;
+        g.fillStyle = AMBER;
+        g.fillRect(bx, 300, 360, 64);
+        g.strokeStyle = INK;
+        g.lineWidth = 4;
+        g.strokeRect(bx, 300, 360, 64);
+        g.font = `800 34px ${body}`;
+        g.fillStyle = INK;
+        g.textAlign = 'center';
+        g.fillText(s.cardExample, bx + 180, 344);
+      }
+      text(hoursOf(r.minutes), 90, 560, `800 190px ${head}`);
+      text(s.hours, 90, 630, `700 40px ${body}`, MUTE);
+      text(String(r.streak), 580, 560, `800 190px ${head}`);
+      text(s.streak, 580, 630, `700 40px ${body}`, MUTE);
+      const lit = Math.min(r.streak, 42);
+      for (let i = 0; i < lit; i++) {
+        const cx = X(100 + (i % 14) * 66);
+        const cy = 720 + Math.floor(i / 14) * 62;
+        g.beginPath();
+        g.arc(cx, cy, 22, 0, Math.PI * 2);
+        g.fillStyle = AMBER;
+        g.fill();
+        g.lineWidth = 4;
+        g.strokeStyle = INK;
+        g.stroke();
+      }
+      text(`${s.cards}: ${fill(s.cardsOf, { k: r.known, n: r.total })}`, 90, 890, `700 40px ${body}`, MUTE);
+      const pct = r.total ? r.known / r.total : 0;
+      g.lineWidth = 5;
+      g.strokeStyle = INK;
+      g.strokeRect(rtl ? W - 90 - 900 : 90, 920, 900, 46);
+      g.fillStyle = AMBER;
+      const fillW = Math.round(900 * pct);
+      g.fillRect(rtl ? W - 90 - fillW : 90, 920, fillW, 46);
+      if (r.sample) text(s.cardExample, 90, W - 40, `700 34px ${body}`, MUTE);
+      return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/png'));
+    };
+
+    download.addEventListener('click', async () => {
+      const blob = await drawCard(current);
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `manara-academy-term-${current.year}-${lang}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = s.saved;
+    });
+  }
+</script>
