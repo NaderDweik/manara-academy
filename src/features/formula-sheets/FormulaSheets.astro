@@ -1,0 +1,152 @@
+---
+// View #/formulas: searchable formula sheets for maths, physics and chemistry, printable.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const SUBJECTS = ['math', 'physics', 'chemistry'] as const;
+const FILTERS = ['all', ...SUBJECTS] as const;
+---
+<section class="mn-view" data-view="formulas" aria-labelledby="mn-h-formulas" data-fx data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-formulas" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-fx">
+    <div class="mn-fx__controls mn-qcard" data-rv>
+      <div class="mn-field">
+        <label for="mn-fx-q">{s.searchLabel}</label>
+        <input id="mn-fx-q" name="q" type="search" autocomplete="off" enterkeyhint="search" aria-describedby="mn-fx-hint" />
+        <p class="mn-fx__hint" id="mn-fx-hint">{s.searchHint}</p>
+      </div>
+      <fieldset class="mn-fx__set">
+        <legend>{s.filterLabel}</legend>
+        <div class="mn-chips">
+          {FILTERS.map((f, i) => (
+            <label class="mn-rchip">
+              <input type="radio" name="fx-subject" value={f} checked={i === 0} />
+              <span>{f === 'all' ? s.all : s.subjects[f]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div class="mn-fx__bar">
+        <p class="mn-fx__count" data-fx-count aria-live="polite"></p>
+        <button class="mn-btn mn-btn--ghost mn-btn--sm" type="button" data-fx-print>{s.print}</button>
+      </div>
+    </div>
+
+    <div class="mn-fx__sheet" data-fx-sheet>
+      {SUBJECTS.map((sub) => (
+        <section class="mn-fx__sec" data-fx-sec={sub} aria-labelledby={`mn-fx-h-${sub}`}>
+          <h2 class="mn-fx__h" id={`mn-fx-h-${sub}`}>{s.subjects[sub]}</h2>
+          <ul class="mn-fx__list">
+            {s.items.filter((f) => f.subject === sub).map((f) => (
+              <li class="mn-fx__item" data-fx-id={f.id}>
+                <h3 class="mn-fx__name">{f.name}</h3>
+                <p class="mn-fx__formula" dir="ltr">{f.formula}</p>
+                <p class="mn-fx__note">{f.note}{lang === 'ar' ? '\u200F' : ''}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p class="mn-fx__empty" data-fx-empty hidden>{s.none}</p>
+      <p class="mn-fx__foot">{s.footnote}</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { searchFormulas, type Formula, type SubjectFilter } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-fx]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const s = strings[lang];
+    const items = s.items as Formula[];
+    const q = root.querySelector<HTMLInputElement>('#mn-fx-q');
+    const countEl = root.querySelector<HTMLElement>('[data-fx-count]');
+    const emptyEl = root.querySelector<HTMLElement>('[data-fx-empty]');
+    const printBtn = root.querySelector<HTMLButtonElement>('[data-fx-print]');
+    if (!q || !countEl || !emptyEl || !printBtn) return;
+    const fill = (str: string, vars: Record<string, number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const nodes = new Map<string, HTMLElement>();
+    root.querySelectorAll<HTMLElement>('[data-fx-id]').forEach((el) => nodes.set(el.dataset.fxId ?? '', el));
+
+    const subjectFilter = (): SubjectFilter => {
+      const r = root.querySelector<HTMLInputElement>('input[name="fx-subject"]:checked');
+      return (r?.value as SubjectFilter) ?? 'all';
+    };
+
+    const update = () => {
+      const hits = new Set(searchFormulas(items, q.value, subjectFilter()).map((f) => f.id));
+      nodes.forEach((el, id) => (el.hidden = !hits.has(id)));
+      root.querySelectorAll<HTMLElement>('[data-fx-sec]').forEach((sec) => {
+        const any = Array.from(sec.querySelectorAll<HTMLElement>('[data-fx-id]')).some((li) => !li.hidden);
+        sec.hidden = !any;
+      });
+      countEl.textContent = fill(s.count, { n: hits.size, total: items.length });
+      emptyEl.hidden = hits.size > 0;
+    };
+
+    q.addEventListener('input', update);
+    root.querySelectorAll<HTMLInputElement>('input[name="fx-subject"]').forEach((r) => r.addEventListener('change', update));
+    printBtn.addEventListener('click', () => window.print());
+    update();
+  }
+</script>
+
+<style is:global>
+  .mn-fx { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-fx__controls { display: grid; gap: 18px; align-content: start; }
+  .mn-fx__controls .mn-field > label { display: block; margin-bottom: 10px; font-weight: 800; font-size: 15px; }
+  .mn-fx__controls .mn-field input[type='search'] {
+    width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); font-size: 16px;
+  }
+  .mn-fx__controls .mn-field input[type='search']:focus { outline: none; box-shadow: var(--sh-sm), 0 0 0 3px var(--amber); }
+  .mn-fx__hint { margin-top: 6px; font-size: 14px; color: var(--mute); }
+  .mn-fx__set { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .mn-fx__set legend { display: block; margin-bottom: 10px; font-weight: 800; font-size: 15px; }
+  .mn-fx .mn-rchip span { min-height: 44px; }
+  .mn-fx__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .mn-fx__count { font-weight: 700; color: var(--mute); }
+  .mn-fx__sheet { display: grid; gap: clamp(28px, 4vw, 40px); min-width: 0; }
+  .mn-fx__sec { display: grid; gap: 14px; }
+  .mn-fx__sec[hidden] { display: none; }
+  .mn-fx__h { font-family: var(--fd); font-weight: 800; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  .mn-fx__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+  .mn-fx__item { display: grid; gap: 8px; align-content: start; padding: 18px; border: 2px solid var(--ink); border-radius: 18px; background: var(--card); box-shadow: var(--sh-sm); }
+  .mn-fx__item[hidden] { display: none; }
+  .mn-fx__name { font-weight: 800; font-size: 1.02rem; }
+  .mn-fx__formula { font-family: var(--fd); font-weight: 800; font-size: clamp(1.1rem, 2.4vw, 1.35rem); line-height: 1.35; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .mn:lang(ar) .mn-fx__formula { font-family: var(--fb); text-align: right; }
+  .mn-fx__note { font-size: 14px; color: var(--mute); }
+  .mn-fx__empty { padding: 24px; border: 2px dashed var(--line-2); border-radius: 18px; color: var(--mute); }
+  .mn-fx__empty[hidden] { display: none; }
+  .mn-fx__foot { font-size: 14px; color: var(--mute); }
+  @media (min-width: 900px) {
+    .mn-fx { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+    .mn-fx__controls { position: sticky; top: calc(var(--head-h) + 24px); }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    [data-view='formulas'], [data-view='formulas'] * { visibility: visible; }
+    [data-view='formulas'] { position: absolute; inset: 0 0 auto 0; background: #fff; color: #000; }
+    [data-view='formulas'] .mn-phead, [data-view='formulas'] .mn-fx__controls, [data-view='formulas'] .mn-fx__foot { display: none; }
+    [data-view='formulas'] .mn-wrap { width: 100%; }
+    [data-view='formulas'] .mn-fx { display: block; padding: 12mm 10mm; }
+    [data-view='formulas'] .mn-fx__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-view='formulas'] .mn-fx__item, [data-view='formulas'] .mn-fx__h { break-inside: avoid; box-shadow: none; background: #fff; border-color: #000; }
+    [data-view='formulas'] .mn-fx__h { border-color: #000; }
+    [data-view='formulas'] * { color: #000; }
+    [data-view='formulas'] .mn-fx__note { color: #333; }
+  }
+</style>

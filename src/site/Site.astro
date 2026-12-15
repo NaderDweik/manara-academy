@@ -28,6 +28,8 @@ import Flashcards from '../features/flashcards/Flashcards.astro';
 import AverageCalculator from '../features/average-calculator/AverageCalculator.astro';
 import FocusTimer from '../features/focus-timer/FocusTimer.astro';
 import { strings as focus } from '../features/focus-timer/strings';
+import FormulaSheets from '../features/formula-sheets/FormulaSheets.astro';
+import { strings as formulas } from '../features/formula-sheets/strings';
 import { strings as calc } from '../features/average-calculator/strings';
 import { strings as cards } from '../features/flashcards/strings';
 import { strings as planner } from '../features/study-planner/strings';
@@ -45,6 +47,7 @@ const P = planner[lang];
 const F = cards[lang];
 const A = calc[lang];
 const T = focus[lang];
+const X = formulas[lang];
 
 const fill = (s: string, vars: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
@@ -507,6 +510,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
           <h1 class="mn-ptitle" id="mn-h-quiz" tabindex="-1" data-rv>{Q.title}</h1>
           <p class="mn-lede" data-rv>{Q.intro}</p>
           <p class="mn-lede" data-rv><a class="mn-link" href="#/flashcards">{F.link}<Doodle name="arrow" size={18} /></a></p>
+          <p class="mn-lede" data-rv><a class="mn-link" href="#/formulas">{X.link}<Doodle name="arrow" size={18} /></a></p>
         </div>
       </header>
 
@@ -881,6 +885,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
     <Flashcards lang={lang} />
     <AverageCalculator lang={lang} />
     <FocusTimer lang={lang} />
+    <FormulaSheets lang={lang} />
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -918,6 +923,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
             <li><a href="#/flashcards">{F.footLink}</a></li>
             <li><a href="#/average">{A.footLink}</a></li>
             <li><a href="#/focus">{T.footLink}</a></li>
+            <li><a href="#/formulas">{X.footLink}</a></li>
           </ul>
           <h2 class="mn-foot__h mn-foot__h--2">{t.footer.socialTitle}</h2>
           <ul class="mn-foot__social">
