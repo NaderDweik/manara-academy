@@ -34,7 +34,8 @@ export const meta: DemoMeta = {
       'Focus timer with breaks, subject tags and a weekly minutes chart',
       'Searchable maths, physics and chemistry formula sheets, printable',
       'Timetable builder: pick groups, clashes flagged, calendar file for your phone',
-      'Compare up to three groups side by side: fee, term price, hours and seats'
+      'Compare up to three groups side by side: fee, term price, hours and seats',
+      'Question of the day from maths, physics and English, with streak and full working'
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -52,13 +53,14 @@ export const meta: DemoMeta = {
       'مؤقت تركيز مع استراحات ووسوم للمواد ومخطط دقائق الأسبوع',
       'أوراق قوانين قابلة للبحث في الرياضيات والفيزياء والكيمياء، وجاهزة للطباعة',
       'منشئ جدول: اختر المجموعات، وتظهر التعارضات، وملف تقويم لهاتفك',
-      'قارن حتى ثلاث مجموعات: الرسوم وسعر الفصل والساعات والمقاعد'
+      'قارن حتى ثلاث مجموعات: الرسوم وسعر الفصل والساعات والمقاعد',
+      'سؤال اليوم من الرياضيات والفيزياء والإنجليزي، مع سلسلة أيام والحل الكامل'
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },
