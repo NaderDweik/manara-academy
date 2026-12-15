@@ -45,6 +45,7 @@ export const meta: DemoMeta = {
       'Badges from real streaks, flashcards, focus time and mistakes fixed',
       'Term recap card: focus hours, longest streak and cards known, as a picture',
       'Open hours: live places for the next two weeks, from the site\'s own API',
+      'Session booking with a code in one short form',
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -73,6 +74,7 @@ export const meta: DemoMeta = {
       'شارات من سلاسل الأيام والبطاقات ووقت التركيز والأخطاء التي أصلحتها',
       'بطاقة ملخص الفصل: ساعات التركيز وأطول سلسلة والبطاقات المتقنة، صورة للحفظ',
       'ساعات مفتوحة: الأماكن المتبقية مباشرةً لأسبوعين قادمين',
+      'حجز الجلسات بنموذج قصير مع رمز للحجز',
     ],
   },
   views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort', 'offline', 'privacy', 'class-notes', 'badges', 'recap', 'sessions'],
