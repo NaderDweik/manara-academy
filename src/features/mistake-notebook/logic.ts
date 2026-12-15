@@ -67,3 +67,16 @@ export function practise(list: Mistake[], id: string, pick: number, today: strin
   if (isCorrect(item, pick)) return list.filter((m) => m.id !== id);
   return sortMistakes(list.map((m) => (m.id === id ? { id, pick, day: today, times: m.times + 1 } : m)));
 }
+
+/** Storage key for the number of mistakes practised until right. Counted here, so the badges can read it. */
+export const FIXED_KEY = 'manara:fixed';
+
+/** Reads the saved count. Anything that is not a whole number of zero or more counts as zero. */
+export function countFixed(raw: string | null): number {
+  try {
+    const n: unknown = JSON.parse(raw ?? 'null');
+    return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
