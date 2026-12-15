@@ -26,7 +26,8 @@ export const meta: DemoMeta = {
       'Enrolment form with sibling discount, payment plans and live fee summary',
       'Free trial lesson booking and parent FAQ',
       'Parent portal with saved enrolments, progress bars, attendance and upcoming sessions',
-      'Catalog search, plus a friendly 404 page'
+      'Catalog search, plus a friendly 404 page',
+      'Study planner: exam date and subjects in, a spaced weekly plan out'
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -36,13 +37,14 @@ export const meta: DemoMeta = {
       'نموذج تسجيل مع خصم الإخوة وخطط الدفع وملخّص رسوم حيّ',
       'حجز حصة تجريبية مجانية وأسئلة الأهالي',
       'بوابة الأهالي مع التسجيلات المحفوظة وأشرطة التقدّم والحضور والحصص القادمة',
-      'بحث في الدورات، وصفحة خطأ 404 واضحة'
+      'بحث في الدورات، وصفحة خطأ 404 واضحة',
+      'مخطط مذاكرة: موعد الامتحان والمواد، وخطة أسبوعية متوازنة'
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },
