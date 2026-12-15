@@ -1,0 +1,271 @@
+---
+// View #/average: weighted average from marks, or the mark still needed in the blank subjects.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+<section class="mn-view" data-view="average" aria-labelledby="mn-h-average" data-ac data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-average" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-ac">
+    <form class="mn-qcard mn-ac__card" data-ac-form novalidate data-rv>
+      <fieldset class="mn-ac__modes">
+        <legend>{s.modeLabel}</legend>
+        <div class="mn-chips">
+          <label class="mn-rchip"><input type="radio" name="ac-mode" value="avg" checked /><span>{s.modeAvg}</span></label>
+          <label class="mn-rchip"><input type="radio" name="ac-mode" value="need" /><span>{s.modeNeed}</span></label>
+        </div>
+      </fieldset>
+
+      <div class="mn-field" data-ac-target-wrap hidden>
+        <label for="mn-ac-target">{s.target}</label>
+        <input id="mn-ac-target" name="target" type="text" inputmode="decimal" value="75" aria-describedby="mn-ac-err" />
+      </div>
+
+      <div class="mn-ac__tablewrap">
+        <table class="mn-ac__table">
+          <caption class="mn-sr">{s.tableCaption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{s.colName}</th>
+              <th scope="col">{s.colMark}</th>
+              <th scope="col">{s.colWeight}</th>
+              <th scope="col"><span class="mn-sr">{s.remove}</span></th>
+            </tr>
+          </thead>
+          <tbody data-ac-rows></tbody>
+        </table>
+      </div>
+      <button class="mn-btn mn-btn--ghost mn-btn--sm" type="button" data-ac-add>{s.add}</button>
+
+      <p class="mn-ac__err" id="mn-ac-err" data-ac-err aria-live="polite" hidden></p>
+      <p class="mn-ac__help">{s.help}</p>
+    </form>
+
+    <aside class="mn-ac__out" data-ac-out aria-live="polite" data-rv>
+      <p class="mn-ac__out-label" data-ac-label></p>
+      <p class="mn-ac__big" data-ac-big></p>
+      <p class="mn-ac__msg" data-ac-msg></p>
+      <p class="mn-ac__disclaimer">{s.disclaimer}</p>
+    </aside>
+  </div>
+</section>
+
+<script>
+  import { checkRow, currentAverage, parseNumber, requiredMark, roundOne, type Row, type RowError } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-ac]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const s = strings[lang];
+    const form = root.querySelector<HTMLFormElement>('[data-ac-form]');
+    const tbody = root.querySelector<HTMLTableSectionElement>('[data-ac-rows]');
+    const addBtn = root.querySelector<HTMLButtonElement>('[data-ac-add]');
+    const errEl = root.querySelector<HTMLElement>('[data-ac-err]');
+    const targetWrap = root.querySelector<HTMLElement>('[data-ac-target-wrap]');
+    const targetInput = root.querySelector<HTMLInputElement>('#mn-ac-target');
+    const label = root.querySelector<HTMLElement>('[data-ac-label]');
+    const big = root.querySelector<HTMLElement>('[data-ac-big]');
+    const msg = root.querySelector<HTMLElement>('[data-ac-msg]');
+    if (!form || !tbody || !addBtn || !errEl || !targetWrap || !targetInput || !label || !big || !msg) return;
+
+    const fill = (str: string, vars: Record<string, string | number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const nf = new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { maximumFractionDigits: 1 });
+    let nextId = 0;
+
+    const addRow = (name = '') => {
+      const id = `r${nextId++}`;
+      const tr = document.createElement('tr');
+      tr.dataset.row = id;
+      const cell = (child: HTMLElement) => {
+        const td = document.createElement('td');
+        td.append(child);
+        return td;
+      };
+      const input = (cls: string, aria: string, value: string, mode: string) => {
+        const i = document.createElement('input');
+        i.type = 'text';
+        i.className = cls;
+        i.setAttribute('inputmode', mode);
+        i.setAttribute('aria-label', aria);
+        i.value = value;
+        return i;
+      };
+      const n = nextId;
+      const nameInput = input('mn-ac__in mn-ac__in--name', `${s.colName} ${n}`, name, 'text');
+      nameInput.dataset.k = 'name';
+      const markInput = input('mn-ac__in', `${s.colMark} · ${s.colName} ${n}`, '', 'decimal');
+      markInput.dataset.k = 'mark';
+      markInput.placeholder = '—';
+      const weightInput = input('mn-ac__in mn-ac__in--w', `${s.colWeight} · ${s.colName} ${n}`, '1', 'numeric');
+      weightInput.dataset.k = 'weight';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'mn-ac__del';
+      del.textContent = s.remove;
+      del.setAttribute('aria-label', fill(s.removeNamed, { name: name || `${s.colName} ${n}` }));
+      del.addEventListener('click', () => {
+        const rows = tbody.querySelectorAll('tr');
+        tr.remove();
+        if (rows.length <= 1) {
+          addRow();
+        }
+        compute();
+        (tbody.querySelector<HTMLInputElement>('tr:last-child input[data-k="mark"]') ?? addBtn).focus();
+      });
+      tr.append(cell(nameInput), cell(markInput), cell(weightInput), cell(del));
+      tbody.append(tr);
+      return tr;
+    };
+
+    const readRows = () => {
+      const bad: RowError[] = [];
+      const rows: Row[] = Array.from(tbody.querySelectorAll('tr')).map((tr) => {
+        const get = (k: string) => tr.querySelector<HTMLInputElement>(`input[data-k="${k}"]`)!;
+        // A blank mark means "not yet"; text that is not a number becomes NaN and is reported.
+        const mark = parseNumber(get('mark').value);
+        const weight = parseNumber(get('weight').value) ?? NaN;
+        const problem = checkRow({ mark, weight });
+        get('mark').setAttribute('aria-invalid', String(problem === 'mark'));
+        get('weight').setAttribute('aria-invalid', String(problem === 'weight'));
+        if (problem) bad.push(problem);
+        return { id: tr.dataset.row ?? '', name: get('name').value.trim(), mark, weight };
+      });
+      return { rows, bad };
+    };
+
+    const setErr = (text: string | null) => {
+      errEl.hidden = !text;
+      errEl.textContent = text ?? '';
+    };
+
+    const compute = () => {
+      const { rows, bad } = readRows();
+      const need = (form.elements.namedItem('ac-mode') as RadioNodeList).value === 'need';
+      targetWrap.hidden = !need;
+      if (bad.length) {
+        setErr(s.errors[bad[0]]);
+        label.textContent = '';
+        big.textContent = '';
+        msg.textContent = '';
+        return;
+      }
+      setErr(null);
+      const known = rows.filter((r) => r.mark !== null).length;
+
+      if (!need) {
+        label.textContent = s.avgLabel;
+        const avg = currentAverage(rows);
+        if (avg === null) {
+          big.textContent = '';
+          msg.textContent = s.avgNone;
+          return;
+        }
+        big.textContent = `${nf.format(roundOne(avg))} / 100`;
+        msg.textContent = fill(s.avgFrom, { n: known });
+        return;
+      }
+
+      label.textContent = s.modeNeed;
+      const target = parseNumber(targetInput.value);
+      targetInput.setAttribute('aria-invalid', String(target === null || !Number.isFinite(target) || target < 0 || target > 100));
+      if (target === null || !Number.isFinite(target) || target < 0 || target > 100) {
+        setErr(s.errors.target);
+        big.textContent = '';
+        msg.textContent = '';
+        return;
+      }
+      if (known === 0) {
+        big.textContent = '';
+        msg.textContent = s.needNone;
+        return;
+      }
+      const r = requiredMark(rows, target);
+      const t = nf.format(target);
+      switch (r.status) {
+        case 'no-future':
+          big.textContent = '';
+          msg.textContent = s.needNoFuture;
+          break;
+        case 'reached':
+          big.textContent = '';
+          msg.textContent = fill(s.needReached, { target: t });
+          break;
+        case 'needed':
+          big.textContent = nf.format(r.mark);
+          msg.textContent = fill(s.needResult, { mark: nf.format(r.mark), target: t });
+          break;
+        case 'impossible':
+          big.textContent = nf.format(r.mark);
+          msg.textContent = fill(s.needImpossible, { mark: nf.format(r.mark), target: t });
+          break;
+        default:
+          big.textContent = '';
+          msg.textContent = s.errors.target;
+      }
+    };
+
+    s.defaults.forEach((name) => addRow(name));
+    addBtn.addEventListener('click', () => {
+      const tr = addRow();
+      tr.querySelector<HTMLInputElement>('input[data-k="name"]')?.focus();
+      compute();
+    });
+    form.addEventListener('input', compute);
+    form.addEventListener('change', compute);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    compute();
+  }
+</script>
+
+<style is:global>
+  .mn-ac { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-ac__card { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-ac__modes { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .mn-ac__modes legend, .mn-ac__card .mn-field > label { display: block; margin-bottom: 10px; font-weight: 800; font-size: 15px; }
+  .mn-ac__card .mn-field input { width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); font-size: 16px; }
+  .mn-ac__card .mn-field input:focus { outline: none; box-shadow: var(--sh-sm), 0 0 0 3px var(--amber); }
+  .mn-ac__card .mn-field input[aria-invalid='true'] { border-color: var(--coral-ink); background: var(--coral-soft); }
+  .mn-ac .mn-rchip span { min-height: 44px; }
+  .mn-ac__tablewrap { overflow-x: auto; margin-inline: -4px; padding: 4px; }
+  .mn-ac__table { width: 100%; min-width: 300px; border-collapse: separate; border-spacing: 0 8px; }
+  .mn-ac__table th { padding: 0 6px 2px; font-size: 13px; text-align: start; color: var(--mute); font-weight: 800; }
+  .mn-ac__table td { padding: 0 6px; vertical-align: middle; }
+  .mn-ac__in { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); font-size: 16px; font-variant-numeric: tabular-nums; }
+  .mn-ac__in--name { min-width: 110px; }
+  .mn-ac__in--w { width: 64px; }
+  .mn-ac__in:focus { outline: none; box-shadow: var(--sh-sm), 0 0 0 3px var(--amber); }
+  .mn-ac__in[aria-invalid='true'] { border-color: var(--coral-ink); background: var(--coral-soft); }
+  .mn-ac__del { min-height: 44px; min-width: 44px; padding: 0 10px; border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--coral-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+  .mn-ac__del:hover { background: var(--coral-soft); }
+  .mn-ac__card > .mn-btn { justify-self: start; }
+  .mn-ac__err { padding: 12px 14px; border-radius: 14px; background: var(--coral-soft); color: var(--coral-ink); font-weight: 700; }
+  .mn-ac__help { font-size: 14px; color: var(--mute); }
+  .mn-ac__out { display: grid; gap: 12px; align-content: start; padding: clamp(22px, 4vw, 34px); border: 2px solid var(--ink); border-radius: 24px; background: var(--amber-soft); box-shadow: var(--sh); min-width: 0; }
+  .mn-ac__out-label { font-weight: 800; font-size: 15px; }
+  .mn-ac__big { font-family: var(--fd); font-weight: 800; font-size: clamp(2.6rem, 7vw, 4.2rem); line-height: 1; font-variant-numeric: tabular-nums; }
+  .mn-ac__big:empty { display: none; }
+  .mn-ac__msg { font-size: 1.05rem; font-weight: 700; }
+  .mn-ac__disclaimer { font-size: 14px; color: var(--mute); padding-top: 12px; border-top: 1px dashed var(--line-2); }
+  @media (max-width: 480px) {
+    .mn-ac__table td, .mn-ac__table th { padding-inline: 3px; }
+    .mn-ac__in--name { min-width: 92px; }
+    .mn-ac__in--w { width: 48px; }
+    .mn-ac__in:not(.mn-ac__in--name, .mn-ac__in--w) { min-width: 66px; }
+    .mn-ac__del { padding-inline: 4px; }
+  }
+  @media (min-width: 900px) {
+    .mn-ac { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); align-items: start; }
+    .mn-ac__out { position: sticky; top: calc(var(--head-h) + 24px); }
+  }
+</style>
