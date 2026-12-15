@@ -1,0 +1,77 @@
+---
+// Hand-drawn neighbourhood map (fictional streets) with Manara's pin and a dashed route.
+interface Props { label: string; pin: string; street: string; main: string; park: string; }
+const { label, pin, street, main, park } = Astro.props;
+const INK = '#16264a';
+const AMBER = '#ffbf3c';
+const CORAL = '#ff6f5e';
+const SKY = '#8fd0f5';
+const PAPER = '#fffdf6';
+---
+<svg class="mn-map-svg" direction="ltr" viewBox="0 0 520 360" role="img" aria-label={label}>
+  <defs>
+    <pattern id="mn-map-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" fill="none" stroke={SKY} stroke-width="1" opacity=".5" />
+    </pattern>
+  </defs>
+  <rect width="520" height="360" fill={PAPER} />
+  <rect width="520" height="360" fill="url(#mn-map-grid)" />
+
+  <!-- blocks -->
+  <g fill="#eef2f8" stroke={INK} stroke-width="2" stroke-linejoin="round" opacity=".9">
+    <path d="M22 24h120l-4 92H26z" />
+    <path d="M168 22h96l2 70h-100z" />
+    <path d="M300 20h86l-2 64h-86z" />
+    <path d="M410 24h92v90h-94z" />
+    <path d="M24 236h108l2 102H22z" />
+    <path d="M300 250h70l2 88h-74z" />
+    <path d="M400 214h102l-2 124H402z" />
+  </g>
+  <!-- park -->
+  <path d="M168 238c26-16 72-14 86 8 12 22 2 56-26 70-30 12-62 2-68-26-4-20-2-38 8-52z" fill="#d7efe0" stroke={INK} stroke-width="2" />
+  <g fill="#7cc79a" stroke={INK} stroke-width="1.6">
+    <circle cx="196" cy="264" r="9" /><circle cx="222" cy="284" r="7" /><circle cx="192" cy="296" r="6" />
+  </g>
+  <text x="212" y="330" text-anchor="middle" font-size="13" font-weight="700" fill={INK} opacity=".7">{park}</text>
+
+  <!-- roads -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M-10 182C110 172 200 170 290 172S440 160 530 150" stroke={INK} stroke-width="26" />
+    <path d="M-10 182C110 172 200 170 290 172S440 160 530 150" stroke="#fff" stroke-width="20" />
+    <path d="M-10 182C110 172 200 170 290 172S440 160 530 150" stroke={AMBER} stroke-width="2" stroke-dasharray="10 10" />
+    <path d="M286 -10C284 60 286 120 288 172S292 300 290 370" stroke={INK} stroke-width="18" />
+    <path d="M286 -10C284 60 286 120 288 172S292 300 290 370" stroke="#fff" stroke-width="13" />
+    <path d="M154 -10c2 70 0 130 2 362" stroke={INK} stroke-width="12" />
+    <path d="M154 -10c2 70 0 130 2 362" stroke="#fff" stroke-width="8" />
+    <path d="M290 230C330 226 360 218 392 200" stroke={INK} stroke-width="12" />
+    <path d="M290 230C330 226 360 218 392 200" stroke="#fff" stroke-width="8" />
+  </g>
+  <!-- roundabout -->
+  <circle cx="288" cy="172" r="30" fill="#fff" stroke={INK} stroke-width="3" />
+  <circle cx="288" cy="172" r="15" fill="#d7efe0" stroke={INK} stroke-width="2" />
+
+  <text x="72" y="166" font-size="13" font-weight="800" fill={INK} opacity=".75">{main}</text>
+  <text x="312" y="252" font-size="12.5" font-weight="800" fill={INK} opacity=".75" transform="rotate(-12 312 252)">{street}</text>
+
+  <!-- route -->
+  <path class="mn-route" d="M318 170c18 4 34 10 44 30" fill="none" stroke={CORAL} stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10" />
+
+  <!-- pin -->
+  <g transform="translate(372 214)">
+    <ellipse cx="0" cy="3" rx="16" ry="5" fill={INK} opacity=".18" />
+    <path d="M0 0C-15-17-24-28-24-43a24 24 0 1 1 48 0c0 15-9 26-24 43Z" fill={AMBER} stroke={INK} stroke-width="3" />
+    <g transform="translate(-9 -58)" stroke={INK} stroke-width="2" fill="none" stroke-linejoin="round">
+      <path d="M5 26l2-16h4l2 16" fill={PAPER} />
+      <path d="M4 10h10M6 10V6h6v4M9 6V2" />
+    </g>
+    <rect x="-46" y="-104" width="92" height="30" rx="15" fill={INK} />
+    <text x="0" y="-84" text-anchor="middle" font-size="14" font-weight="800" fill={PAPER}>{pin}</text>
+  </g>
+
+  <!-- compass -->
+  <g transform="translate(474 316)" stroke={INK} stroke-width="2" fill="none">
+    <circle r="18" fill={PAPER} />
+    <path d="M0-12 5 4 0 1-5 4Z" fill={CORAL} stroke="none" />
+    <text y="-22" text-anchor="middle" font-size="11" font-weight="800" fill={INK} stroke="none">N</text>
+  </g>
+</svg>

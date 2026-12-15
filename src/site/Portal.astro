@@ -1,0 +1,92 @@
+---
+import { content } from './content';
+import Doodle from './Doodle.astro';
+
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const P = content[lang].portal;
+const M = content[lang].missing;
+---
+
+<section class="mn-view" data-view="portal" aria-labelledby="mn-h-portal" hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv><Doodle name="pin" size={16} />{P.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-portal" tabindex="-1" data-rv>{P.title}</h1>
+      <p class="mn-lede" data-rv>{P.intro}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-portal">
+    <p class="mn-sr" aria-live="polite" data-mn-pstatus></p>
+    <div class="mn-portal__list" data-mn-plist hidden></div>
+    <div class="mn-empty" data-mn-pempty hidden>
+      <Doodle name="book" size={32} />
+      <h2 class="mn-portal__h">{P.emptyTitle}</h2>
+      <p>{P.emptyBody}</p>
+      <a class="mn-btn mn-btn--amber" href="#/enrol">{P.emptyCta}<Doodle name="arrow" /></a>
+    </div>
+    <p class="mn-portal__note">{P.note}</p>
+  </div>
+</section>
+
+<section class="mn-view" data-view="missing" aria-labelledby="mn-h-missing" hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{M.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-missing" tabindex="-1" data-rv>{M.title}</h1>
+      <p class="mn-lede" data-rv>{M.body}</p>
+      <div class="mn-portal__ctas" data-rv>
+        <a class="mn-btn mn-btn--ink" href="#/">{M.home}<Doodle name="arrow" /></a>
+        <a class="mn-btn mn-btn--ghost" href="#/courses">{M.courses}</a>
+      </div>
+    </div>
+  </header>
+</section>
+
+<style is:global>
+  .mn .mn-search { display: grid; gap: 8px; margin: 0 0 22px; max-width: 520px; }
+  .mn .mn-search__in {
+    width: 100%; min-height: 48px; padding: 10px 16px; font: inherit; font-weight: 700; color: var(--ink);
+    background: var(--card); border: 2px solid var(--ink); border-radius: 14px; box-shadow: var(--sh-sm);
+  }
+  .mn .mn-search__in::placeholder { color: #8b93a7; font-weight: 600; }
+  .mn .mn-search__in:focus { outline: none; box-shadow: var(--sh-sm), 0 0 0 3px var(--amber); }
+
+  .mn-portal { padding-block: 40px 72px; display: grid; gap: 22px; }
+  .mn-portal__list { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+  .mn-portal__list[hidden], .mn-portal [hidden] { display: none !important; }
+  .mn-portal__h { font-family: var(--fd); font-weight: var(--fdw); font-size: 1.4rem; margin: 6px 0 4px; }
+  .mn-portal__note { margin: 0; font-size: 14px; color: var(--mute); font-weight: 600; }
+  .mn-portal__ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+
+  .mn .mn-pcard {
+    display: grid; gap: 14px; align-content: start; padding: 22px; background: var(--card);
+    border: 2px solid var(--ink); border-radius: var(--r); box-shadow: var(--sh);
+  }
+  .mn .mn-pcard__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .mn .mn-pcard__name { margin: 0; font-family: var(--fd); font-weight: var(--fdw); font-size: 1.35rem; line-height: 1.2; }
+  .mn .mn-pill {
+    display: inline-block; padding: 3px 12px; font-size: 13px; font-weight: 800; border-radius: 99px;
+    border: 2px solid var(--ink); background: var(--amber-soft); color: var(--ink);
+  }
+  .mn .mn-pcard__course { margin: 0; font-weight: 700; color: var(--mute); font-size: 15px; }
+  .mn .mn-pbar { height: 14px; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
+  .mn .mn-pbar > span {
+    display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--amber) 0 10px, var(--amber-2) 10px 20px);
+    border-inline-end: 2px solid var(--ink); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) { .mn .mn-pbar > span { transition: none; } }
+  .mn .mn-pstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+  .mn .mn-pstats > div { padding: 8px 10px; background: var(--paper); border-radius: 12px; border: 1px solid var(--line); min-width: 0; }
+  .mn .mn-pstats dt { font-size: 12px; font-weight: 800; color: var(--mute); }
+  .mn .mn-pstats dd { margin: 2px 0 0; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+  .mn .mn-pcard__h { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
+  .mn .mn-pcard__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .mn .mn-pcard__list li { font-weight: 700; padding-inline-start: 14px; position: relative; }
+  .mn .mn-pcard__list li::before { content: ''; position: absolute; inset-inline-start: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+  .mn .mn-pcard__meta { margin: 0; color: var(--mute); font-weight: 600; font-size: 14px; }
+  .mn .mn-pcard__rm { justify-self: start; }
+
+  @media (max-width: 480px) { .mn .mn-pstats { grid-template-columns: 1fr; } }
+</style>

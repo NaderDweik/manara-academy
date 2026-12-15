@@ -1,0 +1,70 @@
+---
+import { mark } from './mark';
+
+interface Props {
+  lang: 'en' | 'ar';
+  tone?: 'default' | 'light';
+  size?: number;
+}
+
+const { lang, tone = 'default', size = 40 } = Astro.props;
+const isAr = lang === 'ar';
+const name = isAr ? 'منارة' : 'Manara';
+const sub = isAr ? 'أكاديمية' : 'Academy';
+---
+
+<span class:list={['mn-brandlogo', tone === 'light' && 'is-light', isAr && 'is-ar']} style={`--bl-size:${size}px`}>
+  <span class="mn-brandlogo__mark" aria-hidden="true" set:html={mark} />
+  <span class="mn-brandlogo__type">
+    <span class="mn-brandlogo__name">{name}</span>
+    <span class="mn-brandlogo__sub">{sub}</span>
+  </span>
+</span>
+
+<style>
+  .mn-brandlogo {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--bl-size) * 0.24);
+    line-height: 1;
+    color: #16264a;
+  }
+  .mn-brandlogo__mark {
+    display: block;
+    flex: none;
+    width: var(--bl-size);
+    height: var(--bl-size);
+  }
+  .mn-brandlogo__mark :global(svg) { display: block; width: 100%; height: 100%; }
+  .mn-brandlogo__type { display: grid; row-gap: calc(var(--bl-size) * 0.1); }
+  .mn-brandlogo__name {
+    font-family: 'Bricolage Grotesque', 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: calc(var(--bl-size) * 0.6);
+    letter-spacing: -0.035em;
+  }
+  .mn-brandlogo__sub {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: calc(var(--bl-size) * 0.2);
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #55607a;
+    white-space: nowrap;
+  }
+  .mn-brandlogo.is-light { color: #fbf7ec; --mk-tile: #fbf7ec; --mk-ink: #16264a; }
+  .mn-brandlogo.is-light .mn-brandlogo__sub { color: #8fd0f5; }
+  .mn-brandlogo.is-ar .mn-brandlogo__name {
+    font-family: 'Changa', 'Cairo', sans-serif;
+    font-weight: 700;
+    font-size: calc(var(--bl-size) * 0.64);
+    letter-spacing: 0;
+  }
+  .mn-brandlogo.is-ar .mn-brandlogo__sub {
+    font-family: 'Cairo', sans-serif;
+    font-weight: 700;
+    font-size: calc(var(--bl-size) * 0.26);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+</style>
