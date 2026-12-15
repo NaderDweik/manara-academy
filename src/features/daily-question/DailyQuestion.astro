@@ -1,6 +1,7 @@
 ---
 // View #/daily: one question per local day, answered once, with the full working and a streak.
 import { strings } from './strings';
+import { strings as badges } from '../badges/strings';
 interface Props { lang: 'en' | 'ar'; }
 const { lang } = Astro.props;
 const s = strings[lang];
@@ -11,6 +12,7 @@ const s = strings[lang];
       <p class="mn-kicker" data-rv>{s.kicker}</p>
       <h1 class="mn-ptitle" id="mn-h-daily" tabindex="-1" data-rv>{s.title}</h1>
       <p class="mn-lede" data-rv>{s.lead}</p>
+      <p data-rv><a class="mn-btn mn-btn--ghost" href="#/badges">{badges[lang].fromDaily}</a></p>
     </div>
   </header>
 
