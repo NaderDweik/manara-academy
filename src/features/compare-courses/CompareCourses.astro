@@ -1,0 +1,190 @@
+---
+// View #/compare: up to three groups side by side, with the best value on each measure marked.
+import { courses, content } from '../../site/content';
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const t = content[lang];
+---
+<section class="mn-view" data-view="compare" aria-labelledby="mn-h-compare" data-cmp data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-compare" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-cmp">
+    <form class="mn-qcard mn-cmp__pick" data-cmp-form data-rv>
+      <fieldset class="mn-cmp__set">
+        <legend>{s.pickLabel}</legend>
+        <p class="mn-cmp__hint">{s.pickHint}</p>
+        <div class="mn-chips mn-cmp__chips">
+          {courses.map((c) => (
+            <label class="mn-rchip">
+              <input type="checkbox" name="compare" value={c.id} />
+              <span>{t.courseText[c.id].name}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p class="mn-cmp__note" data-cmp-note aria-live="polite" hidden></p>
+      <button class="mn-btn mn-btn--ghost mn-btn--sm" type="button" data-cmp-clear>{s.clear}</button>
+    </form>
+
+    <div class="mn-cmp__out" data-cmp-out>
+      <p class="mn-cmp__empty" data-cmp-empty>{s.empty}</p>
+      <div class="mn-cmp__cards" data-cmp-cards></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { courses, content, jod, type Course, type CourseId } from '../../site/content';
+  import { cleanCompare, highlights, MAX_COMPARE, termPrice, TERM_DISCOUNT_PCT, weeklyHours } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-cmp]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = (root.dataset.lang === 'ar' ? 'ar' : 'en') as 'en' | 'ar';
+    const s = strings[lang];
+    const t = content[lang];
+    const form = root.querySelector<HTMLFormElement>('[data-cmp-form]');
+    const noteEl = root.querySelector<HTMLElement>('[data-cmp-note]');
+    const cards = root.querySelector<HTMLElement>('[data-cmp-cards]');
+    const emptyEl = root.querySelector<HTMLElement>('[data-cmp-empty]');
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-cmp-clear]');
+    if (!form || !noteEl || !cards || !emptyEl || !clearBtn) return;
+    const KEY = 'manara:compare';
+    const byId = new Map<CourseId, Course>(courses.map((c) => [c.id, c]));
+    const boxes = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="compare"]'));
+    const fill = (str: string, vars: Record<string, string | number>) =>
+      str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+    const picked = () => cleanCompare(boxes.filter((b) => b.checked).map((b) => b.value));
+
+    const showNote = (text: string) => {
+      noteEl.textContent = text;
+      noteEl.hidden = !text;
+    };
+
+    const card = (c: Course, marks: ReturnType<typeof highlights>) => {
+      const article = el('article', 'mn-cmp-card');
+      article.append(el('p', 'mn-cmp-card__grade', t.courseText[c.id].grade), el('h2', 'mn-cmp-card__name', t.courseText[c.id].name));
+      const tags = el('ul', 'mn-cmp-card__tags');
+      const badges: [string[], string][] = [
+        [marks.fee, s.best.fee],
+        [marks.hours, s.best.hours],
+        [marks.seats, s.best.seats],
+      ];
+      for (const [ids, label] of badges) if (ids.includes(c.id)) tags.append(el('li', 'mn-cmp-tag', label));
+      article.append(tags);
+
+      const rows: [string, string][] = [
+        [s.rows.fee, `${c.fee} ${t.currency}`],
+        [s.rows.term, `${jod(termPrice(c))} ${t.currency}`],
+        [s.rows.hours, String(weeklyHours(c))],
+        [s.rows.sessions, String(c.slots.length)],
+        [s.rows.days, c.slots.map(([d]) => t.days.short[d]).join(' · ')],
+        [s.rows.grade, t.courseText[c.id].grade],
+        [s.rows.teacher, t.teachers.list[c.teacher].name],
+        [s.rows.where, t.modes[c.mode]],
+        [s.rows.seats, c.left === 0 ? s.full : fill(s.seatsLeft, { n: c.left })],
+      ];
+      const dl = el('dl', 'mn-cmp-card__rows');
+      for (const [k, v] of rows) {
+        const wrap = el('div');
+        wrap.append(el('dt', '', k), el('dd', '', v));
+        if (k === s.rows.term) wrap.append(el('p', 'mn-cmp-card__note', fill(s.rows.termNote, { pct: TERM_DISCOUNT_PCT })));
+        dl.append(wrap);
+      }
+      article.append(dl);
+
+      const enrol = el('a', 'mn-btn mn-btn--sm ' + (c.left === 0 ? 'mn-btn--coral' : 'mn-btn--ink'), c.left === 0 ? s.waitlist : s.enrol);
+      enrol.href = `#/enrol?course=${c.id}`;
+      enrol.setAttribute('aria-label', `${c.left === 0 ? s.waitlist : s.enrol}: ${t.courseText[c.id].name}`);
+      article.append(enrol);
+      return article;
+    };
+
+    const render = () => {
+      const ids = picked();
+      const list = ids.map((id) => byId.get(id)!).filter(Boolean);
+      const marks = highlights(list);
+      cards.replaceChildren(...list.map((c) => card(c, marks)));
+      emptyEl.hidden = list.length > 0;
+      showNote(list.length === 1 ? s.needTwo : '');
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(ids));
+      } catch {
+        /* storage unavailable: the comparison still works */
+      }
+    };
+
+    // Wrong input: a fourth group is refused, and the message says how to make room.
+    form.addEventListener('change', (e) => {
+      const target = e.target as HTMLInputElement;
+      if (target.name !== 'compare') return;
+      if (target.checked && boxes.filter((b) => b.checked).length > MAX_COMPARE) {
+        target.checked = false;
+        showNote(s.maxNote);
+        return;
+      }
+      render();
+    });
+    clearBtn.addEventListener('click', () => {
+      boxes.forEach((b) => (b.checked = false));
+      render();
+    });
+
+    let saved: CourseId[] = [];
+    try {
+      saved = cleanCompare(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'));
+    } catch {
+      saved = [];
+    }
+    boxes.forEach((b) => (b.checked = saved.includes(b.value as CourseId)));
+    render();
+  }
+</script>
+
+<style is:global>
+  .mn-cmp { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-cmp__pick { display: grid; gap: 16px; align-content: start; }
+  .mn-cmp__set { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .mn-cmp__set legend { display: block; padding: 0; margin-bottom: 6px; font-weight: 800; font-size: 15px; }
+  .mn-cmp__hint, .mn-cmp__note, .mn-cmp-card__note { font-size: 14px; color: var(--mute); }
+  .mn-cmp__set .mn-rchip span { min-height: 44px; }
+  .mn-cmp__chips { margin-top: 12px; }
+  .mn-cmp__note:not([hidden]) { padding: 12px 14px; border-radius: 14px; background: var(--amber-soft); color: var(--ink); font-weight: 700; }
+  .mn-cmp__pick > .mn-btn { justify-self: start; }
+  .mn-cmp__out { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-cmp__empty { padding: 28px; border: 2px dashed var(--line-2); border-radius: 20px; color: var(--mute); }
+  .mn-cmp__empty[hidden] { display: none; }
+  .mn-cmp__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; align-items: stretch; }
+  .mn-cmp__cards:empty { display: none; }
+  .mn-cmp-card { display: grid; gap: 14px; align-content: start; padding: 20px; border: 2px solid var(--ink); border-radius: 20px; background: var(--card); box-shadow: var(--sh-sm); }
+  .mn-cmp-card__grade { font-size: 14px; font-weight: 700; color: var(--mute); }
+  .mn-cmp-card__name { font-family: var(--fd); font-weight: 800; font-size: 1.2rem; line-height: 1.25; }
+  .mn-cmp-card__tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .mn-cmp-card__tags:empty { display: none; }
+  .mn-cmp-tag { padding: 4px 10px; border: 2px solid var(--ink); border-radius: 99px; background: var(--mint-soft); color: var(--ink); font-size: 13px; font-weight: 800; }
+  .mn-cmp-card__rows { display: grid; gap: 10px; margin: 0; }
+  .mn-cmp-card__rows > div { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .mn-cmp-card__rows dt { font-size: 13px; font-weight: 700; color: var(--mute); }
+  .mn-cmp-card__rows dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mn-cmp-card .mn-btn { justify-self: start; margin-top: auto; }
+  @media (min-width: 900px) {
+    .mn-cmp { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: start; }
+    .mn-cmp__pick { position: sticky; top: calc(var(--head-h) + 24px); }
+  }
+</style>
