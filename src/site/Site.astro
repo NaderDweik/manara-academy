@@ -1,4 +1,6 @@
 ---
+import SiteTools from '../features/site-tools/SiteTools.astro';
+import ComfortSettings from '../features/comfort-settings/ComfortSettings.astro';
 import {
   content,
   courses,
@@ -911,6 +913,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
     <DailyQuestion lang={lang} />
     <MistakeNotebook lang={lang} />
     <GraphPlotter lang={lang} />
+    <ComfortSettings lang={lang} />
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -968,6 +971,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
         <button type="button" class="mn-foot__top" data-mn-top>{t.footer.top}<Doodle name="arrow" size={16} class="mn-up" /></button>
       </div>
     </div>
+    <SiteTools lang={lang} />
   </footer>
 </div>
 
