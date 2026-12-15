@@ -30,7 +30,8 @@ export const meta: DemoMeta = {
       'Study planner: exam date and subjects in, a spaced weekly plan out',
       'Flashcards for every subject, with starter decks and spaced review',
       'Average calculator with a what-do-I-need mode for upcoming exams',
-      'Night study mode that follows the device and remembers your choice'
+      'Night study mode that follows the device and remembers your choice',
+      'Focus timer with breaks, subject tags and a weekly minutes chart'
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -44,13 +45,14 @@ export const meta: DemoMeta = {
       'مخطط مذاكرة: موعد الامتحان والمواد، وخطة أسبوعية متوازنة',
       'بطاقات تعليمية لكل مادة، مع مجموعات جاهزة ومراجعة متباعدة',
       'حاسبة معدل مع وضع «ماذا أحتاج» للامتحانات القادمة',
-      'وضع دراسة ليلي يتبع جهازك ويحفظ اختيارك'
+      'وضع دراسة ليلي يتبع جهازك ويحفظ اختيارك',
+      'مؤقت تركيز مع استراحات ووسوم للمواد ومخطط دقائق الأسبوع'
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },

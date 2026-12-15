@@ -1,0 +1,291 @@
+---
+// View #/focus: a focus and break timer, a subject tag for each block, and this week's minutes.
+import { SUBJECT_TAGS } from './logic';
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const TAGS = [...SUBJECT_TAGS, 'none'] as const;
+---
+<section class="mn-view" data-view="focus" aria-labelledby="mn-h-focus" data-ft data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-focus" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-ft">
+    <div class="mn-qcard mn-ft__timer" data-rv>
+      <p class="mn-ft__phase" data-ft-phase></p>
+      <p class="mn-ft__clock" data-ft-clock role="timer">25:00</p>
+      <div class="mn-ft__track" aria-hidden="true"><span class="mn-ft__fill" data-ft-fill></span></div>
+      <div class="mn-ft__btns">
+        <button class="mn-btn mn-btn--ink" type="button" data-ft-start>{s.start}</button>
+        <button class="mn-btn mn-btn--ghost" type="button" data-ft-reset>{s.reset}</button>
+        <button class="mn-btn mn-btn--quiet" type="button" data-ft-skip hidden>{s.skip}</button>
+      </div>
+      <fieldset class="mn-ft__set">
+        <legend>{s.tagLabel}</legend>
+        <div class="mn-chips">
+          {TAGS.map((k, i) => (
+            <label class="mn-rchip">
+              <input type="radio" name="ft-tag" value={k} checked={i === 0} />
+              <span>{s.tags[k]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p class="mn-ft__count" data-ft-count></p>
+      <p class="mn-sr" aria-live="polite" data-ft-status></p>
+    </div>
+
+    <section class="mn-qcard mn-ft__week" aria-labelledby="mn-ft-week-h" data-rv>
+      <h2 class="mn-ft__h" id="mn-ft-week-h">{s.weekTitle}</h2>
+      <p class="mn-ft__note">{s.weekNote}</p>
+      <ol class="mn-ft__bars" data-ft-bars></ol>
+      <p class="mn-ft__total" data-ft-total></p>
+      <h3 class="mn-ft__h3">{s.byTag}</h3>
+      <ul class="mn-ft__bytag" data-ft-bytag></ul>
+    </section>
+  </div>
+</section>
+
+<script>
+  import {
+    addSession,
+    afterBreak,
+    afterFocus,
+    formatClock,
+    MINUTES,
+    NO_TAG,
+    CYCLE,
+    parseLog,
+    remainingSeconds,
+    todayKey,
+    weekBars,
+    weekByTag,
+    type Phase,
+    type Session,
+    type Tag,
+  } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-ft]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const s = strings[lang];
+    const KEY = 'manara:focus-log';
+    const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel);
+    const phaseEl = $('[data-ft-phase]')!;
+    const clockEl = $('[data-ft-clock]')!;
+    const fillEl = $<HTMLElement>('[data-ft-fill]')!;
+    const startBtn = $<HTMLButtonElement>('[data-ft-start]')!;
+    const resetBtn = $<HTMLButtonElement>('[data-ft-reset]')!;
+    const skipBtn = $<HTMLButtonElement>('[data-ft-skip]')!;
+    const countEl = $('[data-ft-count]')!;
+    const statusEl = $('[data-ft-status]')!;
+    const barsEl = $('[data-ft-bars]')!;
+    const totalEl = $('[data-ft-total]')!;
+    const byTagEl = $('[data-ft-bytag]')!;
+    const fmt = (str: string, vars: Record<string, number | string>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const time = (min: number) => {
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      if (h && m) return fmt(s.hm, { h, m });
+      return h ? fmt(s.h, { h }) : fmt(s.m, { m });
+    };
+    const weekday = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { weekday: 'short' });
+    const dayLabel = (key: string) => {
+      const [y, m, d] = key.split('-').map(Number);
+      return weekday.format(new Date(y, m - 1, d));
+    };
+
+    let log: Session[] = [];
+    try {
+      log = parseLog(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'));
+    } catch {
+      log = []; // unreadable storage is ignored
+    }
+    const saveLog = () => {
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(log));
+      } catch {
+        /* storage unavailable: the timer still works */
+      }
+    };
+
+    let phase: Phase = 'focus';
+    let completed = 0; // focus blocks finished in this visit
+    let endAt: number | null = null; // timestamp while running
+    let pausedLeft = MINUTES.focus * 60; // seconds left while paused
+    let tick: number | undefined;
+    let runTag: Tag = NO_TAG; // the subject chosen when this block started
+
+    const tag = (): Tag => {
+      const r = root.querySelector<HTMLInputElement>('input[name="ft-tag"]:checked');
+      return (r?.value as Tag) ?? NO_TAG;
+    };
+    const leftNow = () => (endAt === null ? pausedLeft : remainingSeconds(endAt, Date.now()));
+    const say = (text: string) => {
+      statusEl.textContent = text;
+    };
+
+    const renderChart = () => {
+      const today = todayKey();
+      const bars = weekBars(log, today);
+      const max = Math.max(25, ...bars.map((b) => b.minutes));
+      barsEl.replaceChildren(
+        ...bars.map((b) => {
+          const li = document.createElement('li');
+          li.className = 'mn-ft-bar';
+          const col = document.createElement('span');
+          col.className = 'mn-ft-bar__col';
+          const fill = document.createElement('span');
+          fill.className = 'mn-ft-bar__fill';
+          fill.style.height = `${Math.round((b.minutes / max) * 100)}%`;
+          col.append(fill);
+          const day = document.createElement('span');
+          day.className = 'mn-ft-bar__day';
+          day.textContent = dayLabel(b.day);
+          const val = document.createElement('span');
+          val.className = 'mn-ft-bar__val';
+          val.textContent = b.minutes ? String(b.minutes) : '0';
+          li.append(col, day, val);
+          return li;
+        })
+      );
+      const total = bars.reduce((sum, b) => sum + b.minutes, 0);
+      totalEl.textContent = `${s.total}: ${time(total)}`;
+      const byTag = weekByTag(log, today);
+      const rows = (Object.keys(s.tags) as Tag[])
+        .filter((k) => (byTag[k] ?? 0) > 0)
+        .map((k) => {
+          const li = document.createElement('li');
+          li.textContent = `${s.tags[k]}: ${time(byTag[k] ?? 0)}`;
+          return li;
+        });
+      byTagEl.replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement('li'), { textContent: s.none })]));
+    };
+
+    const render = () => {
+      const total = MINUTES[phase] * 60;
+      const left = leftNow();
+      phaseEl.textContent = s.phases[phase];
+      clockEl.textContent = formatClock(left);
+      fillEl.style.width = `${Math.min(100, ((total - left) / total) * 100)}%`;
+      startBtn.textContent = endAt !== null ? s.pause : pausedLeft < total ? s.resume : s.start;
+      skipBtn.hidden = phase === 'focus';
+      const toLong = CYCLE - (completed % CYCLE);
+      countEl.textContent = `${fmt(s.count, { n: completed })}. ${fmt(s.nextLong, { n: toLong })}.`;
+    };
+
+    const stopTicking = () => {
+      if (tick !== undefined) window.clearInterval(tick);
+      tick = undefined;
+    };
+
+    const finishPhase = () => {
+      stopTicking();
+      endAt = null;
+      if (phase === 'focus') {
+        completed += 1;
+        log = addSession(log, { day: todayKey(), tag: runTag, minutes: MINUTES.focus });
+        saveLog();
+        phase = afterFocus(completed);
+        say(s.status.done);
+      } else {
+        phase = afterBreak();
+        say(s.status.breakDone);
+      }
+      pausedLeft = MINUTES[phase] * 60;
+      renderChart();
+      render();
+    };
+
+    const startOrPause = () => {
+      if (endAt !== null) {
+        pausedLeft = leftNow();
+        endAt = null;
+        stopTicking();
+        say(s.status.paused);
+      } else {
+        endAt = Date.now() + pausedLeft * 1000;
+        if (phase === 'focus') runTag = tag();
+        stopTicking();
+        tick = window.setInterval(() => {
+          if (leftNow() <= 0) finishPhase();
+          else render();
+        }, 250);
+        say(s.status.started);
+      }
+      render();
+    };
+
+    startBtn.addEventListener('click', startOrPause);
+    resetBtn.addEventListener('click', () => {
+      stopTicking();
+      endAt = null;
+      pausedLeft = MINUTES[phase] * 60;
+      say(s.status.reset);
+      render();
+    });
+    skipBtn.addEventListener('click', () => {
+      if (phase === 'focus') return;
+      stopTicking();
+      endAt = null;
+      phase = afterBreak();
+      pausedLeft = MINUTES[phase] * 60;
+      render();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && endAt !== null) {
+        if (leftNow() <= 0) finishPhase();
+        else render();
+      }
+    });
+
+    renderChart();
+    render();
+  }
+</script>
+
+<style is:global>
+  .mn-ft { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-ft__timer { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-ft__phase { font-weight: 800; color: var(--mute); }
+  .mn-ft__clock { font-family: var(--fd); font-weight: 800; font-size: clamp(4rem, 14vw, 7rem); line-height: 1; font-variant-numeric: tabular-nums; }
+  .mn-ft__track { height: 14px; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); overflow: hidden; }
+  .mn-ft__fill { display: block; height: 100%; width: 0; background: repeating-linear-gradient(-45deg, var(--amber) 0 10px, var(--amber-2) 10px 20px); transition: width 0.4s linear; }
+  .mn-ft__btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .mn-ft__btns .mn-btn { min-height: 48px; }
+  .mn-ft__set { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .mn-ft__set legend { display: block; margin-bottom: 10px; font-weight: 800; font-size: 15px; }
+  .mn-ft .mn-rchip span { min-height: 44px; }
+  .mn-ft__count { font-size: 15px; color: var(--mute); }
+  .mn-ft__side { display: grid; gap: 22px; align-content: start; min-width: 0; }
+  .mn-ft__week { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .mn-ft__h { font-family: var(--fd); font-weight: 800; font-size: 1.5rem; line-height: 1.2; }
+  .mn-ft__h3 { margin-top: 10px; font-weight: 800; font-size: 1.05rem; }
+  .mn-ft__note { font-size: 14px; color: var(--mute); }
+  .mn-ft__bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-items: end; height: 220px; margin: 8px 0 0; padding: 0; list-style: none; border-bottom: 2px solid var(--ink); }
+  .mn-ft-bar { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; gap: 4px; height: 100%; min-width: 0; }
+  .mn-ft-bar__col { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 100%; }
+  .mn-ft-bar__fill { display: block; width: 72%; max-width: 40px; min-height: 2px; border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--sky); }
+  .mn-ft-bar:last-child .mn-ft-bar__fill { background: var(--amber); }
+  .mn-ft-bar__day { font-size: 13px; font-weight: 800; white-space: nowrap; }
+  @media (max-width: 520px) { .mn-ft-bar__day { font-size: 11px; } }
+  .mn-ft-bar__val { font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums; }
+  .mn-ft__total { font-weight: 800; }
+  .mn-ft__bytag { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .mn-ft__bytag li { padding: 6px 12px; border: 2px solid var(--ink); border-radius: 99px; width: fit-content; font-weight: 700; background: var(--card); }
+  @media (min-width: 900px) {
+    .mn-ft { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mn-ft__fill { transition: none; }
+  }
+</style>
