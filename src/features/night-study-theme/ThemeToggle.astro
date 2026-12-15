@@ -1,0 +1,123 @@
+---
+// Night study mode switch. Two copies render (footer and mobile menu); one script keeps them in step.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; variant: 'foot' | 'menu'; }
+const { lang, variant } = Astro.props;
+const s = strings[lang];
+---
+<div class={`mn-theme mn-theme--${variant}`} data-theme-box>
+  <button class="mn-theme__btn" type="button" role="switch" aria-checked="false" data-theme-toggle>
+    <span class="mn-theme__knob" aria-hidden="true"></span>
+    <span class="mn-theme__label">{s.label}</span>
+  </button>
+  <button class="mn-theme__reset" type="button" data-theme-reset hidden>{s.reset}</button>
+  <span class="mn-sr" aria-live="polite" data-theme-status></span>
+</div>
+
+<script>
+  import { parseStored, resolveTheme, toggled, type Theme } from './logic';
+  import { strings } from './strings';
+
+  const KEY = 'manara:theme';
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const lang = document.querySelector<HTMLElement>('[data-mn]')?.dataset.lang === 'ar' ? 'ar' : 'en';
+  const s = strings[lang];
+  const readStored = (): Theme | null => {
+    try {
+      return parseStored(window.localStorage.getItem(KEY));
+    } catch {
+      return null; // unreadable storage: follow the device
+    }
+  };
+  const writeStored = (value: Theme | null) => {
+    try {
+      if (value) window.localStorage.setItem(KEY, value);
+      else window.localStorage.removeItem(KEY);
+    } catch {
+      /* storage unavailable: the choice lasts for this visit only */
+    }
+  };
+
+  const apply = (announce = false) => {
+    const stored = readStored();
+    const theme = resolveTheme(stored, mq.matches);
+    document.documentElement.dataset.mnTheme = theme;
+    const on = theme === 'night';
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((b) => b.setAttribute('aria-checked', String(on)));
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-reset]').forEach((b) => (b.hidden = stored === null));
+    if (announce) {
+      document.querySelectorAll<HTMLElement>('[data-theme-status]').forEach((el) => (el.textContent = on ? s.on : s.off));
+    }
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((b) =>
+    b.addEventListener('click', () => {
+      writeStored(toggled(resolveTheme(readStored(), mq.matches)));
+      apply(true);
+    })
+  );
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-reset]').forEach((b) =>
+    b.addEventListener('click', () => {
+      writeStored(null);
+      apply(true);
+    })
+  );
+  mq.addEventListener('change', () => apply(false));
+  apply(false);
+</script>
+
+<style is:global>
+  .mn-theme { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .mn-theme__btn {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 8px;
+    border: 2px solid currentColor; border-radius: 99px; background: transparent; color: inherit; font-weight: 700; font-size: 15px;
+  }
+  .mn-theme__knob { position: relative; width: 36px; height: 20px; border-radius: 99px; border: 2px solid currentColor; flex: none; transition: background-color 0.2s ease; }
+  .mn-theme__knob::after {
+    content: ''; position: absolute; top: 1px; inset-inline-start: 1px; width: 14px; height: 14px; border-radius: 50%; background: currentColor;
+    transition: inset-inline-start 0.2s ease;
+  }
+  .mn-theme__btn[aria-checked='true'] .mn-theme__knob { background: var(--amber); border-color: var(--amber); }
+  .mn-theme__btn[aria-checked='true'] .mn-theme__knob::after { inset-inline-start: 17px; background: var(--ink); }
+  .mn-theme__btn:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-theme__reset { min-height: 44px; padding: 0 6px; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+  .mn-theme__reset:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-theme--menu { margin-top: 18px; }
+  .mn-theme--menu .mn-theme__btn { width: 100%; justify-content: space-between; }
+  .mn-theme--foot .mn-theme__btn { color: inherit; }
+
+  /* Night palette: same layout and shapes, light ink on deep navy. */
+  html[data-mn-theme='night'] body:has(.mn) { background: #0c1530; }
+  html[data-mn-theme='night'] .mn {
+    --ink: #eef1f8; --ink-2: #c9d2e8; --ink-3: #e4e9f4;
+    --mute: #b3bdd4;
+    --line: rgba(238, 241, 248, 0.16); --line-2: rgba(238, 241, 248, 0.34);
+    --amber-soft: #3a3016; --coral-soft: #3e2120; --sky-soft: #173547; --mint-soft: #1b3a2c; --lilac-soft: #2c2548;
+    --coral-ink: #ff9d8f;
+    --paper: #0c1530; --card: #16213f;
+    --grid: rgba(143, 208, 245, 0.1);
+    --sh: calc(var(--dx) * 5px) 5px 0 #3b4b74;
+    --sh-sm: calc(var(--dx) * 3px) 3px 0 #3b4b74;
+    color-scheme: dark;
+  }
+  html[data-mn-theme='night'] .mn-head { background: rgba(12, 21, 48, 0.94); }
+  html[data-mn-theme='night'] .mn-btn--amber,
+  html[data-mn-theme='night'] .mn-btn--coral,
+  html[data-mn-theme='night'] .mn-btn--amber:hover { color: #16264a; }
+  html[data-mn-theme='night'] .mn-subj--coding,
+  html[data-mn-theme='night'] .mn-slot--coding { background: #2a3550; }
+  html[data-mn-theme='night'] .mn-field :is(input, select, textarea)[aria-invalid='true'] { background: #3e2120; }
+  html[data-mn-theme='night'] .mn-field input::placeholder, html[data-mn-theme='night'] .mn-field textarea::placeholder { color: #7f8aa6; }
+  html[data-mn-theme='night'] .mn-foot { background: #070e22; }
+  html[data-mn-theme='night'] .mn-head .mn-brandlogo:not(.is-light) { color: var(--ink); }
+  html[data-mn-theme='night'] :is(.mn-results, .mn-trial, .mn-notsure, .mn-meet) { background: #1b2a50; color: #eef1f8; }
+  html[data-mn-theme='night'] :is(.mn-sticky, .mn-note) :is(p, span, small, em, strong) { color: #16264a; }
+  html[data-mn-theme='night'] :is(.mn-sticky, .mn-note, .mn-how__n, .mn-kicker--amber, .mn-chip--teacher, .mn-seg__btn[aria-pressed='true'], .mn-qdots li.is-now, .mn-qdots li.is-wrong, .mn-course__left em, .mn-fs__n, .mn-next li > span, .mn-check input:checked + .mn-check__box, .mn-menu a[aria-current='page'], .mn-skip) { color: #16264a; }
+  /* Parts the day palette paints with a dark colour on a light one: flip them for night. */
+  html[data-mn-theme='night'] :is(.mn-results .mn-h2, .mn-trial .mn-h2, .mn-link--light, .mn-foot .mn-logo, .mn-foot__hours dd, .mn-foot__top) { color: #eef1f8; }
+  html[data-mn-theme='night'] .mn-foot__top:hover { color: var(--amber); }
+  html[data-mn-theme='night'] .mn-head .mn-brandlogo:not(.is-light) .mn-brandlogo__sub { color: #9fb3d9; }
+  html[data-mn-theme='night'] .mn-check__t em { background: #1b3a2c; color: #8ee6b4; }
+  html[data-mn-theme='night'] .mn-fc__opt:has(input:checked) .mn-fc__opt-due { color: #16264a; }
+  html[data-mn-theme='night'] .nb-credits { background: #070e22; color: #b3bdd4; }
+</style>

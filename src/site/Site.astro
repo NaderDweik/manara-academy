@@ -22,6 +22,7 @@ import { photosFor } from '../photo';
 const ph = photosFor('manara-academy');
 import MapArt from './MapArt.astro';
 import Portal from './Portal.astro';
+import ThemeToggle from '../features/night-study-theme/ThemeToggle.astro';
 import StudyPlanner from '../features/study-planner/StudyPlanner.astro';
 import Flashcards from '../features/flashcards/Flashcards.astro';
 import AverageCalculator from '../features/average-calculator/AverageCalculator.astro';
@@ -108,6 +109,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
       </nav>
       <a class="mn-btn mn-btn--amber mn-btn--lg mn-btn--block" href="#/enrol?trial=1">{t.nav.cta}</a>
       <p class="mn-menu__foot"><Doodle name="phone" size={16} /><span dir="ltr">{t.footer.phone}</span></p>
+      <ThemeToggle lang={lang} variant="menu" />
     </div>
   </header>
 
@@ -920,6 +922,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
       <div class="mn-foot__bar">
         <p>{t.footer.rights}</p>
         <a class="mn-link mn-link--light" href="#/portal">{t.footer.portal}</a>
+        <ThemeToggle lang={lang} variant="foot" />
         <button type="button" class="mn-foot__top" data-mn-top>{t.footer.top}<Doodle name="arrow" size={16} class="mn-up" /></button>
       </div>
     </div>
