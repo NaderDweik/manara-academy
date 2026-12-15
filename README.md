@@ -2,6 +2,8 @@
 
 Tawjihi, IGCSE, SAT, kids English and coding in Tla’ Al-Ali — in the group that actually fits.
 
+**Live demo:** [English](https://naderdweik.github.io/manara-academy/) · [العربية](https://naderdweik.github.io/manara-academy/ar/)
+
 > **Concept project.** Manara Academy is a fictional business, not a real client. This site was designed and built as a portfolio piece by Nibnee.
 
 ![Manara Academy, English version](screenshots/en.webp)
