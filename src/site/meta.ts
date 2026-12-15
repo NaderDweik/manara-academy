@@ -27,7 +27,8 @@ export const meta: DemoMeta = {
       'Free trial lesson booking and parent FAQ',
       'Parent portal with saved enrolments, progress bars, attendance and upcoming sessions',
       'Catalog search, plus a friendly 404 page',
-      'Study planner: exam date and subjects in, a spaced weekly plan out'
+      'Study planner: exam date and subjects in, a spaced weekly plan out',
+      'Flashcards for every subject, with starter decks and spaced review'
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -38,13 +39,14 @@ export const meta: DemoMeta = {
       'حجز حصة تجريبية مجانية وأسئلة الأهالي',
       'بوابة الأهالي مع التسجيلات المحفوظة وأشرطة التقدّم والحضور والحصص القادمة',
       'بحث في الدورات، وصفحة خطأ 404 واضحة',
-      'مخطط مذاكرة: موعد الامتحان والمواد، وخطة أسبوعية متوازنة'
+      'مخطط مذاكرة: موعد الامتحان والمواد، وخطة أسبوعية متوازنة',
+      'بطاقات تعليمية لكل مادة، مع مجموعات جاهزة ومراجعة متباعدة'
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },

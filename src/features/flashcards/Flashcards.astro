@@ -1,0 +1,268 @@
+---
+// View #/flashcards: one subject at a time, cards due today first, then new ones.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const SUBJECTS = ['math', 'physics', 'chemistry', 'english', 'science', 'coding'] as const;
+---
+<section class="mn-view" data-view="flashcards" aria-labelledby="mn-h-flashcards" data-fc data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-flashcards" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-fc">
+    <div class="mn-fc__side" data-rv>
+      <fieldset class="mn-fc__set">
+        <legend>{s.subjectLabel}</legend>
+        {SUBJECTS.map((k, i) => (
+          <label class="mn-fc__opt">
+            <input type="radio" name="fc-subject" value={k} checked={i === 0} />
+            <span class="mn-fc__opt-name">{s.subjects[k]}</span>
+            <span class="mn-fc__opt-due" data-fc-count={k}></span>
+          </label>
+        ))}
+      </fieldset>
+      <dl class="mn-fc__stats">
+        <div><dt>{s.stats.total}</dt><dd data-fc-stat="total">0</dd></div>
+        <div><dt>{s.stats.due}</dt><dd data-fc-stat="due">0</dd></div>
+        <div><dt>{s.stats.fresh}</dt><dd data-fc-stat="fresh">0</dd></div>
+        <div><dt>{s.stats.learned}</dt><dd data-fc-stat="learned">0</dd></div>
+      </dl>
+      <p class="mn-fc__note">{s.storageNote}</p>
+    </div>
+
+    <div class="mn-fc__main">
+      <p class="mn-fc__progress" data-fc-progress aria-live="polite"></p>
+
+      <article class="mn-qcard mn-fc__card" data-fc-card>
+        <p class="mn-kicker">{s.question}</p>
+        <p class="mn-fc__text" data-fc-front></p>
+        <div class="mn-fc__answer" data-fc-answer hidden>
+          <p class="mn-kicker">{s.answerLabel}</p>
+          <p class="mn-fc__text mn-fc__text--back" data-fc-back></p>
+        </div>
+        <button class="mn-btn mn-btn--ink" type="button" data-fc-show>{s.show}</button>
+        <div class="mn-fc__grades" data-fc-grades hidden>
+          {(['again', 'hard', 'good', 'easy'] as const).map((g) => (
+            <button class={`mn-fc__grade mn-fc__grade--${g}`} type="button" data-grade={g}>
+              <span class="mn-fc__grade-name">{s.grades[g]}</span>
+              <span class="mn-fc__grade-note">{s.gradeNotes[g]}</span>
+            </button>
+          ))}
+        </div>
+        <p class="mn-fc__hint" data-fc-hint hidden>{s.gradeHint}</p>
+      </article>
+
+      <p class="mn-fc__empty" data-fc-empty hidden>{s.empty}</p>
+      <div class="mn-fc__done" data-fc-done hidden>
+        <h2 class="mn-fc__done-title" tabindex="-1">{s.done}</h2>
+        <p data-fc-donebody></p>
+      </div>
+      <button class="mn-btn mn-btn--ghost" type="button" data-fc-ahead hidden>{s.aheadBtn}</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { deckStats, nextEntry, parseProgress, sessionCards, todayKey, type Card, type Grade, type Progress } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-fc]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const s = strings[lang];
+    const KEY = 'manara:flashcards';
+    const today = todayKey();
+    const SUBJECTS = Object.keys(s.subjects) as (keyof typeof s.subjects)[];
+    const cardsOf = (sub: keyof typeof s.subjects): Card[] => s.decks[sub].map((c, i) => ({ id: `${sub}-${i}`, front: c.q, back: c.a }));
+    const decks = Object.fromEntries(SUBJECTS.map((sub) => [sub, cardsOf(sub)])) as Record<string, Card[]>;
+    const allIds = new Set(Object.values(decks).flat().map((c) => c.id));
+    const fill = (str: string, vars: Record<string, number>) => str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const $ = <T extends Element = HTMLElement>(sel: string) => root.querySelector<T>(sel);
+    const $$ = <T extends Element = HTMLElement>(sel: string) => Array.from(root.querySelectorAll<T>(sel));
+
+    const front = $('[data-fc-front]')!;
+    const back = $('[data-fc-back]')!;
+    const cardEl = $('[data-fc-card]')!;
+    const answer = $('[data-fc-answer]')!;
+    const showBtn = $<HTMLButtonElement>('[data-fc-show]')!;
+    const grades = $('[data-fc-grades]')!;
+    const hint = $('[data-fc-hint]')!;
+    const progressEl = $('[data-fc-progress]')!;
+    const emptyEl = $('[data-fc-empty]')!;
+    const doneEl = $('[data-fc-done]')!;
+    const doneTitle = $('.mn-fc__done-title')!;
+    const doneBody = $('[data-fc-donebody]')!;
+    const aheadBtn = $<HTMLButtonElement>('[data-fc-ahead]')!;
+
+    let progress: Progress = {};
+    try {
+      progress = parseProgress(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'), allIds);
+    } catch {
+      progress = {}; // unreadable storage is ignored
+    }
+    const save = () => {
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(progress));
+      } catch {
+        /* storage unavailable: studying still works for this visit */
+      }
+    };
+
+    let subject: keyof typeof s.subjects = SUBJECTS[0];
+    let queue: Card[] = [];
+    let index = 0;
+    let revealed = false;
+    let reviewed = 0;
+
+    const renderCounts = () => {
+      for (const sub of SUBJECTS) {
+        const stats = deckStats(decks[sub], progress, today);
+        const el = $(`[data-fc-count="${sub}"]`);
+        if (el) el.textContent = `${stats.due} ${s.dueLabel}`;
+      }
+      const st = deckStats(decks[subject], progress, today);
+      const set = (k: string, v: number) => {
+        const el = $(`[data-fc-stat="${k}"]`);
+        if (el) el.textContent = String(v);
+      };
+      set('total', st.total);
+      set('due', st.due);
+      set('fresh', st.fresh);
+      set('learned', st.learned);
+    };
+
+    const render = () => {
+      const card = queue[index];
+      const idle = queue.length === 0;
+      const finished = !idle && !card;
+      cardEl.hidden = !card;
+      emptyEl.hidden = !idle;
+      doneEl.hidden = !finished;
+      aheadBtn.hidden = !(idle || finished);
+      progressEl.textContent = card ? fill(s.progress, { n: index + 1, total: queue.length }) : '';
+      if (card) {
+        front.textContent = card.front;
+        back.textContent = card.back;
+        answer.hidden = !revealed;
+        showBtn.hidden = revealed;
+        grades.hidden = !revealed;
+        hint.hidden = !revealed;
+      }
+      if (finished) doneBody.textContent = fill(s.doneBody, { n: reviewed });
+      renderCounts();
+    };
+
+    const start = (ahead: boolean) => {
+      queue = sessionCards(decks[subject], progress, today, 20, ahead);
+      index = 0;
+      reviewed = 0;
+      revealed = false;
+      render();
+    };
+
+    const grade = (g: Grade) => {
+      const card = queue[index];
+      if (!card || !revealed) return;
+      progress = { ...progress, [card.id]: nextEntry(progress[card.id], g, today) };
+      save();
+      reviewed += 1;
+      if (g === 'again') queue.push(card); // missed cards come back in this session too
+      index += 1;
+      revealed = false;
+      render();
+      if (queue[index]) showBtn.focus();
+      else doneTitle.focus();
+    };
+
+    showBtn.addEventListener('click', () => {
+      revealed = true;
+      render();
+      $<HTMLButtonElement>('[data-grade="good"]')?.focus();
+    });
+    $$<HTMLButtonElement>('[data-grade]').forEach((b) =>
+      b.addEventListener('click', () => grade(b.dataset.grade as Grade))
+    );
+    aheadBtn.addEventListener('click', () => start(true));
+    root.querySelectorAll<HTMLInputElement>('input[name="fc-subject"]').forEach((r) =>
+      r.addEventListener('change', () => {
+        subject = r.value as keyof typeof s.subjects;
+        start(false);
+      })
+    );
+    document.addEventListener('keydown', (e) => {
+      if (!revealed || !queue[index] || e.target instanceof HTMLInputElement) return;
+      const map: Record<string, Grade> = { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' };
+      const g = map[e.key];
+      if (g && root.contains(document.activeElement)) grade(g);
+    });
+
+    // First load: pick the subject with cards due, if any.
+    const firstWithDue = SUBJECTS.find((sub) => sessionCards(decks[sub], progress, today).length > 0);
+    if (firstWithDue) {
+      subject = firstWithDue;
+      const radio = root.querySelector<HTMLInputElement>(`input[name="fc-subject"][value="${firstWithDue}"]`);
+      if (radio) radio.checked = true;
+    }
+    start(false);
+  }
+</script>
+
+<style is:global>
+  .mn-fc { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-fc__set { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 10px; }
+  .mn-fc__set legend { font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+  .mn-fc__opt { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 16px; background: var(--card); font-weight: 700; cursor: pointer; }
+  .mn-fc__opt:hover { border-color: var(--ink); box-shadow: var(--sh-sm); }
+  .mn-fc__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .mn-fc__opt:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-fc__opt:has(input:checked) { background: var(--ink); color: var(--card); }
+  .mn-fc__opt-name { flex: 1; }
+  .mn-fc__opt-due { font-size: 14px; font-weight: 700; color: var(--mute); }
+  .mn-fc__opt:has(input:checked) .mn-fc__opt-due { color: var(--amber); }
+  .mn-fc__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; }
+  .mn-fc__stats > div { padding: 12px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper); }
+  .mn-fc__stats dt { font-size: 13px; font-weight: 700; color: var(--mute); }
+  .mn-fc__stats dd { margin: 0; font-family: var(--fd); font-weight: 800; font-size: 1.6rem; line-height: 1.1; }
+  .mn-fc__note { margin-top: 14px; font-size: 14px; color: var(--mute); }
+  .mn-fc__main { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-fc__progress { font-weight: 800; color: var(--mute); }
+  .mn-fc__card { display: grid; gap: 22px; align-content: start; min-height: 300px; }
+  .mn-fc__text { font-family: var(--fd); font-weight: 800; font-size: clamp(1.4rem, 3vw, 2rem); line-height: 1.3; overflow-wrap: anywhere; }
+  .mn-fc__text--back { font-weight: 700; color: var(--ink-2); }
+  .mn-fc__card > .mn-btn { justify-self: start; }
+  .mn-fc__card > .mn-kicker, .mn-fc__answer > .mn-kicker { justify-self: start; }
+  .mn-fc__answer { display: grid; gap: 12px; }
+  .mn-fc__grades { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mn-fc__grade { display: grid; gap: 2px; justify-items: start; min-height: 56px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 14px; box-shadow: var(--sh-sm); text-align: start; transition: transform 0.15s ease; }
+  .mn-fc__grade:hover { transform: translateY(-2px); }
+  .mn-fc__grade:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-fc__grade-name { font-weight: 800; }
+  .mn-fc__grade-note { font-size: 13px; color: var(--mute); }
+  .mn-fc__grade--again { background: var(--coral-soft); }
+  .mn-fc__grade--hard { background: var(--amber-soft); }
+  .mn-fc__grade--good { background: var(--mint-soft); }
+  .mn-fc__grade--easy { background: var(--sky-soft); }
+  .mn-fc__hint { font-size: 14px; color: var(--mute); }
+  .mn-fc__empty, .mn-fc__done { padding: 26px; border: 2px dashed var(--line-2); border-radius: 20px; color: var(--mute); }
+  .mn-fc__done-title { font-family: var(--fd); font-weight: 800; font-size: 1.6rem; color: var(--ink); }
+  .mn-fc__done p { margin-top: 6px; }
+  .mn-fc__main > .mn-btn { justify-self: start; }
+  @media (min-width: 600px) {
+    .mn-fc__grades { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @media (min-width: 900px) {
+    .mn-fc { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+    .mn-fc__side { position: sticky; top: calc(var(--head-h) + 24px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mn-fc__grade { transition: none; }
+  }
+</style>
