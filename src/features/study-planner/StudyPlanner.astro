@@ -1,0 +1,224 @@
+---
+// View #/planner: exam date and subjects in, a spaced weekly plan out.
+import { PLAN_SUBJECTS, MIN_HOURS, MAX_HOURS } from './logic';
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const DEFAULT_SUBJECTS = ['math', 'english'];
+---
+<section class="mn-view" data-view="planner" aria-labelledby="mn-h-planner" data-pl data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-planner" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-pl">
+    <form class="mn-qcard mn-pl__form" data-pl-form novalidate data-rv>
+      <div class="mn-field">
+        <label for="mn-pl-exam">{s.examLabel}</label>
+        <input id="mn-pl-exam" name="examDate" type="date" aria-describedby="mn-pl-err" />
+      </div>
+      <fieldset class="mn-pl__set">
+        <legend>{s.subjectsLabel}</legend>
+        <div class="mn-chips">
+          {PLAN_SUBJECTS.map((k) => (
+            <label class="mn-rchip">
+              <input type="checkbox" name="subjects" value={k} checked={DEFAULT_SUBJECTS.includes(k)} />
+              <span>{s.subjects[k]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div class="mn-field">
+        <label for="mn-pl-hours">{s.hoursLabel}</label>
+        <input id="mn-pl-hours" name="hours" type="number" inputmode="numeric" min={MIN_HOURS} max={MAX_HOURS} step="1" value="6" aria-describedby="mn-pl-hint mn-pl-err" />
+        <p class="mn-pl__hint" id="mn-pl-hint">{s.hoursHint}</p>
+      </div>
+      <p class="mn-pl__err" id="mn-pl-err" data-pl-err aria-live="polite" hidden></p>
+      <button class="mn-btn mn-btn--ink" type="submit">{s.submit}</button>
+      <p class="mn-pl__note">{s.saved}</p>
+    </form>
+
+    <div class="mn-pl__out" data-pl-out aria-live="polite">
+      <p class="mn-pl__empty">{s.emptyOut}</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import {
+    addDays,
+    buildPlan,
+    formatDay,
+    parseDay,
+    parseSaved,
+    todayKey,
+    type PlanError,
+    type PlanInput,
+    type PlanResult,
+    type PlanSubject,
+  } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-pl]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = root.dataset.lang === 'ar' ? 'ar' : 'en';
+    const s = strings[lang];
+    const form = root.querySelector<HTMLFormElement>('[data-pl-form]');
+    const out = root.querySelector<HTMLElement>('[data-pl-out]');
+    const err = root.querySelector<HTMLElement>('[data-pl-err]');
+    if (!form || !out || !err) return;
+    const examInput = form.elements.namedItem('examDate') as HTMLInputElement;
+    const hoursInput = form.elements.namedItem('hours') as HTMLInputElement;
+    const KEY = 'manara:study-planner';
+    const today = todayKey();
+    examInput.min = formatDay(addDays(parseDay(today)!, 1));
+
+    const dayFmt = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
+    const fill = (str: string, vars: Record<string, string | number>) =>
+      str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const time = (min: number) => {
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      if (h && m) return fill(s.hm, { h, m });
+      return h ? fill(s.h, { h }) : fill(s.m, { m });
+    };
+    const dateLabel = (key: string) => {
+      const d = parseDay(key);
+      return d ? dayFmt.format(d) : key;
+    };
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    const read = (): PlanInput => ({
+      today,
+      examDate: examInput.value,
+      subjects: Array.from(form.querySelectorAll<HTMLInputElement>('input[name="subjects"]:checked')).map((i) => i.value),
+      hoursPerWeek: Number(hoursInput.value),
+    });
+
+    const showError = (e: PlanError | null) => {
+      err.hidden = !e;
+      err.textContent = e ? s.errors[e] : '';
+      examInput.setAttribute('aria-invalid', String(e === 'date' || e === 'past'));
+      hoursInput.setAttribute('aria-invalid', String(e === 'hours'));
+    };
+
+    const renderPlan = (plan: Extract<PlanResult, { ok: true }>) => {
+      const stats = el('dl', 'mn-pl__stats');
+      for (const [label, value] of [
+        [s.stats.days, plan.days],
+        [s.stats.weeks, plan.weeks.length],
+      ] as const) {
+        const cell = el('div');
+        cell.append(el('dt', '', label), el('dd', '', String(value)));
+        stats.append(cell);
+      }
+
+      const list = el('ol', 'mn-pl__weeks');
+      for (const w of plan.weeks) {
+        const item = el('li', w.revision ? 'mn-pl-week mn-pl-week--rev' : 'mn-pl-week');
+        const title = fill(s.week, { n: w.number }) + (w.revision ? ` · ${s.revision}` : '');
+        const head = el('div', 'mn-pl-week__head');
+        head.append(el('h3', 'mn-pl-week__title', title), el('p', 'mn-pl-week__dates', `${dateLabel(w.start)} – ${dateLabel(w.end)}`));
+        const total = el('p', 'mn-pl-week__total');
+        total.append(`${s.total}: `, el('strong', '', time(w.minutes)));
+        const blocks = el('ul', 'mn-pl-blocks');
+        for (const b of w.blocks) {
+          const chip = el('li', `mn-pl-block mn-subj--${b.subject}`);
+          chip.append(el('span', '', s.subjects[b.subject as PlanSubject]), el('strong', '', time(b.minutes)));
+          blocks.append(chip);
+        }
+        item.append(head, total, blocks);
+        list.append(item);
+      }
+      out.replaceChildren(stats, list);
+    };
+
+    const run = (save: boolean) => {
+      const input = read();
+      const plan = buildPlan(input);
+      if (!plan.ok) {
+        showError(plan.error);
+        return;
+      }
+      showError(null);
+      renderPlan(plan);
+      if (save) {
+        try {
+          window.localStorage.setItem(KEY, JSON.stringify({ examDate: input.examDate, subjects: input.subjects, hoursPerWeek: input.hoursPerWeek }));
+        } catch {
+          /* storage unavailable: the plan still works */
+        }
+      }
+    };
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      run(true);
+    });
+
+    let saved = null;
+    try {
+      saved = parseSaved(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'));
+    } catch {
+      saved = null; // unreadable storage is ignored
+    }
+    if (saved) {
+      const keep = saved;
+      examInput.value = keep.examDate;
+      form.querySelectorAll<HTMLInputElement>('input[name="subjects"]').forEach((i) => {
+        i.checked = keep.subjects.includes(i.value as PlanSubject);
+      });
+      hoursInput.value = String(keep.hoursPerWeek);
+      run(false);
+    }
+  }
+</script>
+
+<style is:global>
+  .mn-pl { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-pl__form { display: grid; gap: 22px; align-content: start; }
+  .mn-pl__form .mn-field > label { display: block; margin-bottom: 10px; font-weight: 800; font-size: 15px; }
+  .mn-pl__form .mn-field input[type='date'],
+  .mn-pl__form .mn-field input[type='number'] {
+    width: 100%; min-height: 50px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); font-size: 16px;
+  }
+  .mn-pl__form .mn-field input:focus { outline: none; box-shadow: var(--sh-sm), 0 0 0 3px var(--amber); }
+  .mn-pl__form .mn-field input[aria-invalid='true'] { border-color: var(--coral-ink); background: var(--coral-soft); }
+  .mn-pl__set { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .mn-pl__set legend { display: block; padding: 0; margin-bottom: 10px; font-weight: 800; font-size: 15px; }
+  .mn-pl .mn-rchip span { min-height: 44px; }
+  .mn-pl__hint, .mn-pl__note { margin-top: 6px; font-size: 14px; color: var(--mute); }
+  .mn-pl__err { padding: 12px 14px; border-radius: 14px; background: var(--coral-soft); color: var(--coral-ink); font-weight: 700; }
+  .mn-pl__form > .mn-btn { justify-self: start; }
+  .mn-pl__out { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-pl__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+  .mn-pl__stats > div { padding: 16px 18px; border: 2px solid var(--ink); border-radius: 16px; background: var(--amber-soft); }
+  .mn-pl__stats dt { font-size: 14px; color: var(--mute); font-weight: 700; }
+  .mn-pl__stats dd { margin: 0; font-family: var(--fd); font-weight: 800; font-size: 2rem; line-height: 1.1; }
+  .mn-pl__weeks { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+  .mn-pl-week { padding: 20px; border: 2px solid var(--ink); border-radius: 20px; background: var(--card); box-shadow: var(--sh-sm); }
+  .mn-pl-week--rev { background: var(--mint-soft); }
+  .mn-pl-week__title { font-family: var(--fd); font-weight: 800; font-size: 1.25rem; line-height: 1.3; }
+  .mn-pl-week__dates, .mn-pl-week__total { margin-top: 4px; font-size: 15px; color: var(--mute); }
+  .mn-pl-week__total strong { color: var(--ink); }
+  .mn-pl-blocks { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .mn-pl-block { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; min-height: 44px; padding: 6px 14px; border: 2px solid var(--ink); border-radius: 99px; font-weight: 700; }
+  .mn-pl-block strong { font-weight: 800; }
+  .mn-pl-block.mn-subj--coding { background: var(--paper); }
+  .mn-pl__empty { padding: 28px; border: 2px dashed var(--line-2); border-radius: 20px; color: var(--mute); }
+  @media (min-width: 900px) {
+    .mn-pl { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; }
+  }
+</style>
