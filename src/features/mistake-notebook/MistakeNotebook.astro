@@ -1,0 +1,289 @@
+---
+// View #/notebook: wrong placement-quiz answers, practised again until they are right.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+<section class="mn-view" data-view="notebook" aria-labelledby="mn-h-notebook" data-nb data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-notebook" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-nb">
+    <article class="mn-qcard mn-nb__card" data-rv>
+      <p class="mn-nb__count" data-nb-count tabindex="-1"></p>
+      <div class="mn-nb__empty" data-nb-empty hidden>
+        <p>{s.empty}</p>
+        <a class="mn-btn mn-btn--ink" href="#/quiz">{s.emptyCta}</a>
+      </div>
+      <form class="mn-nb__form" data-nb-form hidden>
+        <fieldset class="mn-nb__set">
+          <legend class="mn-nb__q" data-nb-q></legend>
+          <p class="mn-nb__f" data-nb-f hidden></p>
+          <div class="mn-nb__opts" data-nb-opts></div>
+        </fieldset>
+        <p class="mn-nb__msg" data-nb-msg aria-live="polite" hidden></p>
+        <button class="mn-btn mn-btn--ink" type="submit" data-nb-submit disabled>{s.submit}</button>
+      </form>
+      <div class="mn-nb__result" data-nb-result aria-live="polite" hidden></div>
+    </article>
+
+    <aside class="mn-nb__box" data-rv aria-labelledby="mn-h-nb-list">
+      <h2 class="mn-nb__h" id="mn-h-nb-list">{s.listTitle}</h2>
+      <ol class="mn-nb__list" data-nb-list></ol>
+    </aside>
+  </div>
+</section>
+
+<script>
+  import { QUESTIONS, isCorrect, type DailyItem } from '../daily-question/logic';
+  import { cleanMistakes, practise, sortMistakes, type Mistake } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-nb]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = (root.dataset.lang === 'ar' ? 'ar' : 'en') as 'en' | 'ar';
+    const s = strings[lang];
+    const KEY = 'manara:mistakes';
+    const $ = <E extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
+    const form = $<HTMLFormElement>('[data-nb-form]');
+    const countEl = $('[data-nb-count]');
+    const emptyEl = $('[data-nb-empty]');
+    const qEl = $('[data-nb-q]');
+    const fEl = $('[data-nb-f]');
+    const optsEl = $('[data-nb-opts]');
+    const msgEl = $('[data-nb-msg]');
+    const submit = $<HTMLButtonElement>('[data-nb-submit]');
+    const result = $('[data-nb-result]');
+    const listEl = $('[data-nb-list]');
+    const dateFmt = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
+    const fill = (str: string, vars: Record<string, string | number>) =>
+      str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+    const optionText = (o: { en: string; ar: string }) => o[lang];
+
+    let list: Mistake[] = [];
+    let pos = 0; // position in the sorted list of the question being practised
+    let pending: number | null = null; // option picked but not checked yet
+    let answer: { id: string; pick: number; right: boolean } | null = null; // result on screen
+
+    const load = (): Mistake[] => {
+      try {
+        return cleanMistakes(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'));
+      } catch {
+        return []; // unreadable storage is ignored
+      }
+    };
+    const save = () => {
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(list));
+      } catch {
+        /* storage unavailable: the notebook still works until the page reloads */
+      }
+    };
+    const itemFor = (id: string): DailyItem | undefined => QUESTIONS.find((q) => q.id === id);
+    const dayLabel = (day: string) => {
+      const [y, m, d] = day.split('-').map(Number);
+      return dateFmt.format(new Date(y, m - 1, d));
+    };
+
+    /** Shows the list, the empty state, and the question being practised (or its result). */
+    const draw = () => {
+      countEl.textContent = fill(s.count, { n: list.length });
+      emptyEl.hidden = list.length > 0 || answer !== null;
+      drawList();
+      const shown = answer ? itemFor(answer.id) : list[pos] ? itemFor(list[pos].id) : undefined;
+      form.hidden = !shown || answer !== null;
+      result.hidden = !answer;
+      if (!shown) {
+        result.replaceChildren();
+        return;
+      }
+      qEl.textContent = optionText(shown.q);
+      fEl.hidden = !shown.f;
+      fEl.textContent = shown.f ?? '';
+      optsEl.replaceChildren();
+      shown.opts.forEach((o, i) => {
+        const label = el('label', 'mn-nb__opt');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = 'nb-pick';
+        input.value = String(i);
+        input.disabled = answer !== null;
+        input.checked = answer ? answer.pick === i : pending === i;
+        const span = el('span', '', optionText(o));
+        if (shown.ltr) span.dir = 'ltr';
+        label.append(input, span);
+        optsEl.append(label);
+      });
+      submit.disabled = pending === null || answer !== null;
+      msgEl.hidden = true;
+      if (answer) showResult(shown, answer);
+      else result.replaceChildren();
+    };
+
+    const showResult = (item: DailyItem, a: { id: string; pick: number; right: boolean }) => {
+      result.replaceChildren();
+      const verdict = el('p', a.right ? 'mn-nb__verdict is-right' : 'mn-nb__verdict is-wrong');
+      verdict.textContent = a.right ? s.right : fill(s.wrong, { answer: optionText(item.opts[item.a]) });
+      result.append(verdict);
+      optsEl.querySelectorAll<HTMLLabelElement>('.mn-nb__opt').forEach((label, i) => {
+        if (i === item.a) label.append(el('span', 'mn-nb__tag', s.correctTag));
+        if (i === a.pick && !a.right) label.append(el('span', 'mn-nb__tag mn-nb__tag--you', s.yourAnswer));
+      });
+      result.append(el('h2', 'mn-nb__h2', s.explain), el('p', 'mn-nb__why', optionText(item.why)));
+      if (list.length > 0) {
+        const next = el('button', 'mn-btn mn-btn--ink', s.next);
+        next.type = 'button';
+        next.addEventListener('click', () => {
+          // Find the answered question again (a wrong answer re-sorts the list); if it was removed, the next one is at this position.
+          const idx = list.findIndex((m) => m.id === a.id);
+          pos = list.length === 0 ? 0 : idx >= 0 ? (idx + 1) % list.length : pos % list.length;
+          answer = null;
+          pending = null;
+          draw();
+          countEl.focus();
+        });
+        result.append(next);
+      }
+    };
+
+    const drawList = () => {
+      listEl.replaceChildren();
+      for (const m of list) {
+        const item = itemFor(m.id);
+        if (!item) continue;
+        const li = el('li', 'mn-nb__item');
+        const subj = el('p', 'mn-nb__subj', s.subjectNames[item.subject]);
+        const q = el('p', 'mn-nb__qtext', optionText(item.q));
+        const yours = el('p', 'mn-nb__yours', `${s.yourAnswer}: `);
+        const pick = el('span', '', optionText(item.opts[m.pick]));
+        if (item.ltr) pick.dir = 'ltr';
+        yours.append(pick);
+        const note = el('p', 'mn-nb__note', fill(s.missed, { n: m.times, date: dayLabel(m.day) }));
+        const btn = el('button', 'mn-nb__remove', s.remove);
+        btn.type = 'button';
+        btn.setAttribute('aria-label', `${s.remove}: ${optionText(item.q)}`);
+        btn.addEventListener('click', () => removeOne(m.id));
+        li.append(subj, q, yours, note, btn);
+        listEl.append(li);
+      }
+    };
+
+    const removeOne = (id: string) => {
+      list = list.filter((m) => m.id !== id);
+      save();
+      if (answer && answer.id === id) answer = null;
+      pending = null;
+      if (pos >= list.length) pos = 0;
+      draw();
+    };
+
+    form.addEventListener('change', () => {
+      const picked = form.querySelector<HTMLInputElement>('input[name="nb-pick"]:checked');
+      pending = picked ? Number(picked.value) : null;
+      submit.disabled = !picked;
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const picked = form.querySelector<HTMLInputElement>('input[name="nb-pick"]:checked');
+      const current = list[pos];
+      if (!picked || !current) {
+        msgEl.textContent = s.pickFirst;
+        msgEl.hidden = false;
+        return;
+      }
+      const pick = Number(picked.value);
+      const item = itemFor(current.id);
+      if (!item) return;
+      const right = isCorrect(item, pick);
+      list = practise(list, current.id, pick, todayIso());
+      save();
+      answer = { id: current.id, pick, right };
+      draw();
+    });
+
+    const todayIso = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    // Reloads the notebook each time the view comes on screen, so quiz answers saved meanwhile show up.
+    let visible = false;
+    const io = new IntersectionObserver((entries) => {
+      const now = entries.some((en) => en.isIntersecting);
+      if (now && !visible) {
+        list = sortMistakes(load());
+        pos = 0;
+        pending = null;
+        answer = null;
+        draw();
+      }
+      visible = now;
+    });
+    io.observe(root);
+    list = sortMistakes(load());
+    draw();
+  }
+</script>
+
+<style is:global>
+  .mn-nb { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-nb__count:focus { outline: none; }
+  .mn-nb__card { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-nb__count { font-weight: 800; color: var(--mute); }
+  .mn-nb__empty { display: grid; gap: 14px; justify-items: start; font-weight: 700; }
+  .mn-nb__empty[hidden] { display: none; }
+  .mn-nb__set { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 14px; }
+  .mn-nb__q { padding: 0; font-family: var(--fd); font-weight: 800; font-size: clamp(1.25rem, 2.6vw, 1.6rem); line-height: 1.3; overflow-wrap: anywhere; }
+  .mn-nb__f, .mn-nb__why { font-family: var(--fd); font-weight: 800; font-size: 1.15rem; overflow-wrap: anywhere; }
+  .mn-nb__f { padding: 12px 14px; border: 2px dashed var(--line-2); border-radius: 14px; background: var(--amber-soft); color: var(--ink); }
+  .mn-nb__f[hidden] { display: none; }
+  .mn-nb__why { font-family: var(--fb); font-weight: 600; font-size: 1.02rem; line-height: 1.6; }
+  .mn-nb__opts { display: grid; gap: 10px; }
+  .mn-nb__opt { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); font-weight: 700; cursor: pointer; }
+  .mn-nb__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .mn-nb__opt:has(input:checked) { background: var(--amber-soft); box-shadow: var(--sh-sm); }
+  .mn-nb__opt:has(input:disabled) { cursor: default; }
+  .mn-nb__opt:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-nb__opt::before { content: ''; flex: none; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 50%; background: var(--card); }
+  .mn-nb__opt:has(input:checked)::before { background: var(--ink); box-shadow: inset 0 0 0 4px var(--card); }
+  .mn-nb__tag { margin-inline-start: auto; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 99px; background: var(--mint-soft); color: var(--ink); font-size: 13px; font-weight: 800; }
+  .mn-nb__tag--you { background: var(--coral-soft); }
+  .mn-nb__msg, .mn-nb__verdict { padding: 12px 14px; border-radius: 14px; font-weight: 800; }
+  .mn-nb__msg { background: var(--coral-soft); color: var(--coral-ink); }
+  .mn-nb__msg[hidden] { display: none; }
+  .mn-nb__verdict.is-right { background: var(--mint-soft); color: var(--ink); }
+  .mn-nb__verdict.is-wrong { background: var(--coral-soft); color: var(--ink); }
+  .mn-nb__result { display: grid; gap: 12px; padding-top: 6px; border-top: 2px solid var(--ink); justify-items: start; }
+  .mn-nb__result[hidden] { display: none; }
+  .mn-nb__result > .mn-btn { margin-top: 6px; }
+  .mn-nb__h, .mn-nb__h2 { font-family: var(--fd); font-weight: 800; font-size: 1.2rem; }
+  .mn-nb__form > .mn-btn { margin-top: 14px; justify-self: start; }
+  .mn-nb__form > .mn-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+  .mn-nb__form[hidden] { display: none; }
+  .mn-nb__box { display: grid; gap: 12px; align-content: start; padding: 20px; border: 2px solid var(--ink); border-radius: 20px; background: var(--card); box-shadow: var(--sh-sm); min-width: 0; }
+  .mn-nb__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  .mn-nb__item { display: grid; gap: 6px; padding: 14px; border: 2px dashed var(--line-2); border-radius: 14px; min-width: 0; }
+  .mn-nb__subj, .mn-nb__note { font-size: 14px; color: var(--mute); font-weight: 700; }
+  .mn-nb__qtext { font-weight: 800; overflow-wrap: anywhere; }
+  .mn-nb__yours { font-size: 15px; overflow-wrap: anywhere; }
+  .mn-nb__remove { justify-self: start; min-height: 44px; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 99px; background: var(--card); color: var(--ink); font-weight: 800; cursor: pointer; }
+  .mn-nb__remove:focus-visible, .mn-nb__opt:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+  @media (min-width: 900px) {
+    .mn-nb { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); align-items: start; }
+  }
+</style>
