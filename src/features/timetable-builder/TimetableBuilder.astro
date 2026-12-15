@@ -1,0 +1,284 @@
+---
+// View #/timetable: tick the groups you are considering, see your week, flag clashes, download a calendar file.
+import { courses, content, stages } from '../../site/content';
+import { TERM_WEEKS } from './logic';
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const t = content[lang];
+const DAYS = [0, 1, 2, 3, 4, 5];
+const sorted = [...courses].sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
+const seatText = (left: number) => (left === 0 ? s.full : s.seats.replace('{n}', String(left)));
+const seatState = (left: number) => (left === 0 ? 'full' : left <= 2 ? 'low' : 'ok');
+const exportNote = s.exportNote.replace('{weeks}', String(TERM_WEEKS));
+---
+<section class="mn-view" data-view="timetable" aria-labelledby="mn-h-timetable" data-tt data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-timetable" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-tt">
+    <form class="mn-qcard mn-tt__pick" data-tt-form data-rv>
+      <fieldset class="mn-tt__set">
+        <legend>{s.groupsLabel}</legend>
+        <p class="mn-tt__hint">{s.groupsHint}</p>
+        <ul class="mn-tt__opts">
+          {sorted.map((c) => (
+            <li>
+              <label class="mn-tt__opt">
+                <input type="checkbox" name="group" value={c.id} />
+                <span class="mn-tt__opt-box">
+                  <span class="mn-tt__opt-name">{t.courseText[c.id].name}</span>
+                  <span class="mn-tt__opt-meta">{t.subjects[c.subject]} · {t.modes[c.mode]}</span>
+                  <span class={`mn-tt__opt-seats is-${seatState(c.left)}`}>{seatText(c.left)}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <button class="mn-btn mn-btn--ghost mn-btn--sm" type="button" data-tt-clear>{s.clear}</button>
+    </form>
+
+    <div class="mn-tt__out">
+      <p class="mn-tt__count" data-tt-count aria-live="polite"></p>
+
+      <section class="mn-tt__clash" aria-labelledby="mn-tt-h-clash">
+        <h2 class="mn-tt__h" id="mn-tt-h-clash">{s.clashTitle}</h2>
+        <div data-tt-clash aria-live="polite"></div>
+      </section>
+
+      <section class="mn-tt__week" aria-labelledby="mn-tt-h-week">
+        <h2 class="mn-tt__h" id="mn-tt-h-week">{s.weekTitle}</h2>
+        <p class="mn-tt__empty" data-tt-empty>{s.empty}</p>
+        <div class="mn-tt__days">
+          {DAYS.map((d) => (
+            <section class="mn-tt__day" data-tt-day={d} hidden>
+              <h3 class="mn-tt__dayname">{t.days.long[d]}</h3>
+              <ol class="mn-tt__sessions" data-tt-sessions={d}></ol>
+            </section>
+          ))}
+        </div>
+        <p class="mn-tt__total" data-tt-total></p>
+      </section>
+
+      <div class="mn-tt__export mn-qcard">
+        <button class="mn-btn mn-btn--ink" type="button" data-tt-export disabled>{s.exportBtn}</button>
+        <p class="mn-tt__note">{exportNote}</p>
+        <p class="mn-tt__status" data-tt-status aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { courses, content, jod, type Course, type CourseId } from '../../site/content';
+  import { buildCalendar, cleanPicks, findClashes, sessionsFor, TERM_WEEKS, type Clash, type Session } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-tt]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = (root.dataset.lang === 'ar' ? 'ar' : 'en') as 'en' | 'ar';
+    const s = strings[lang];
+    const t = content[lang];
+    const form = root.querySelector<HTMLFormElement>('[data-tt-form]');
+    const count = root.querySelector<HTMLElement>('[data-tt-count]');
+    const clashBox = root.querySelector<HTMLElement>('[data-tt-clash]');
+    const empty = root.querySelector<HTMLElement>('[data-tt-empty]');
+    const total = root.querySelector<HTMLElement>('[data-tt-total]');
+    const exportBtn = root.querySelector<HTMLButtonElement>('[data-tt-export]');
+    const status = root.querySelector<HTMLElement>('[data-tt-status]');
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-tt-clear]');
+    if (!form || !count || !clashBox || !empty || !total || !exportBtn || !status || !clearBtn) return;
+    const KEY = 'manara:timetable';
+    const fill = (str: string, vars: Record<string, string | number>) =>
+      str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+    const boxes = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="group"]'));
+    const byId = new Map<CourseId, Course>(courses.map((c) => [c.id, c]));
+    const pickedIds = (): CourseId[] => cleanPicks(boxes.filter((b) => b.checked).map((b) => b.value));
+    const chosenNow = (): Course[] => pickedIds().map((id) => byId.get(id)).filter((c): c is Course => !!c);
+
+    const renderClashes = (clashes: Clash[]) => {
+      clashBox.replaceChildren();
+      if (clashes.length === 0) {
+        clashBox.append(el('p', 'mn-tt__ok', s.clashNone));
+        return;
+      }
+      const list = el('ul', 'mn-tt__clashes');
+      for (const { a, b } of clashes) {
+        list.append(
+          el(
+            'li',
+            'mn-tt__clash-line',
+            fill(s.clashLine, {
+              a: t.courseText[a.courseId].name,
+              b: t.courseText[b.courseId].name,
+              day: t.days.long[a.day],
+              start: hm(a.start),
+              end: hm(a.end),
+              bstart: hm(b.start),
+              bend: hm(b.end),
+            }),
+          ),
+        );
+      }
+      clashBox.append(list);
+    };
+
+    const renderWeek = (sessions: Session[], clashes: Clash[]) => {
+      const partnersOf = (x: Session) =>
+        clashes.filter((c) => c.a === x || c.b === x).map((c) => (c.a === x ? c.b : c.a));
+      for (let d = 0; d < 6; d++) {
+        const list = root.querySelector<HTMLOListElement>(`[data-tt-sessions="${d}"]`);
+        const section = root.querySelector<HTMLElement>(`[data-tt-day="${d}"]`);
+        if (!list || !section) continue;
+        list.replaceChildren();
+        const day = sessions.filter((x) => x.day === d);
+        section.hidden = day.length === 0;
+        for (const x of day) {
+          const partners = partnersOf(x).map((p) => t.courseText[p.courseId].name);
+          const item = el('li', partners.length ? 'mn-tt-s is-clash' : 'mn-tt-s');
+          item.append(el('span', 'mn-tt-s__time', `${hm(x.start)}–${hm(x.end)}`));
+          item.append(el('span', 'mn-tt-s__name', t.courseText[x.courseId].name));
+          if (partners.length) item.append(el('span', 'mn-tt-s__tag', fill(s.clashTag, { name: partners.join(', ') })));
+          list.append(item);
+        }
+      }
+    };
+
+    const render = () => {
+      const picks = pickedIds();
+      const chosen = chosenNow();
+      const sessions = sessionsFor(chosen);
+      const clashes = findClashes(sessions);
+      count.textContent = fill(s.selected, { n: chosen.length });
+      renderClashes(clashes);
+      renderWeek(sessions, clashes);
+      empty.hidden = chosen.length > 0;
+      if (chosen.length === 0) {
+        total.textContent = '';
+      } else {
+        const minutes = sessions.reduce((n, x) => n + (x.end - x.start), 0);
+        const hours = Math.round((minutes / 60) * 10) / 10;
+        const sum = chosen.reduce((n, c) => n + c.fee, 0);
+        total.textContent = `${fill(s.hours, { h: hours })} · ${fill(s.monthly, { total: jod(sum), currency: t.currency })}`;
+      }
+      exportBtn.disabled = chosen.length === 0;
+      status.textContent = '';
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(picks));
+      } catch {
+        /* storage unavailable: the week still works */
+      }
+    };
+
+    const exportFile = () => {
+      const chosen = chosenNow();
+      if (chosen.length === 0) {
+        status.textContent = s.exportNone;
+        return;
+      }
+      // "Today" is read when the file is made, never at page load.
+      const now = new Date();
+      const ics = buildCalendar(chosen, {
+        today: now,
+        now,
+        weeks: TERM_WEEKS,
+        describe: (id) => {
+          const c = byId.get(id);
+          return {
+            summary: t.courseText[id].name,
+            description: `${t.courseText[id].grade} · ${c ? t.modes[c.mode] : ''} · ${c ? t.teachers.list[c.teacher].name : ''}`,
+          };
+        },
+      });
+      const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'manara-timetable.ics';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      status.textContent = s.exported;
+    };
+
+    // Restore the saved picks. Unreadable storage is ignored.
+    let saved: CourseId[] = [];
+    try {
+      saved = cleanPicks(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'));
+    } catch {
+      saved = [];
+    }
+    boxes.forEach((b) => (b.checked = saved.includes(b.value as CourseId)));
+
+    form.addEventListener('change', render);
+    clearBtn.addEventListener('click', () => {
+      boxes.forEach((b) => (b.checked = false));
+      render();
+    });
+    exportBtn.addEventListener('click', exportFile);
+    render();
+  }
+</script>
+
+<style is:global>
+  .mn-tt { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-tt__pick { display: grid; gap: 18px; align-content: start; }
+  .mn-tt__set { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .mn-tt__set legend { display: block; padding: 0; margin-bottom: 6px; font-weight: 800; font-size: 15px; }
+  .mn-tt__hint, .mn-tt__note, .mn-tt__status { font-size: 14px; color: var(--mute); }
+  .mn-tt__opts { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .mn-tt__opt { position: relative; display: block; cursor: pointer; }
+  .mn-tt__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .mn-tt__opt-box { position: relative; display: grid; gap: 2px; min-height: 44px; padding: 10px 14px; padding-inline-start: 46px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  .mn-tt__opt-box::before { content: ''; position: absolute; top: 14px; inset-inline-start: 14px; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 5px; background: var(--card); }
+  .mn-tt__opt:hover .mn-tt__opt-box { box-shadow: var(--sh-sm); }
+  .mn-tt__opt input:checked + .mn-tt__opt-box { background: var(--amber-soft); }
+  .mn-tt__opt input:checked + .mn-tt__opt-box::before { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffbf3c' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat; }
+  .mn-tt__opt input:focus-visible + .mn-tt__opt-box { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-tt__opt-name { font-weight: 800; line-height: 1.35; }
+  .mn-tt__opt-meta, .mn-tt__opt-seats { font-size: 14px; color: var(--mute); }
+  .mn-tt__opt-seats.is-full { color: var(--coral-ink); font-weight: 700; }
+  .mn-tt__out { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-tt__count { font-weight: 700; color: var(--mute); }
+  .mn-tt__h { font-family: var(--fd); font-weight: 800; font-size: clamp(1.4rem, 2.8vw, 1.8rem); line-height: 1.2; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  .mn-tt__ok { padding: 14px 16px; border-radius: 14px; background: var(--mint-soft); color: var(--ink); font-weight: 700; }
+  .mn-tt__clashes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .mn-tt__clash-line { padding: 12px 14px; border: 2px solid var(--coral-ink); border-radius: 14px; background: var(--coral-soft); color: var(--ink); font-weight: 700; }
+  .mn-tt__week { display: grid; gap: 14px; min-width: 0; }
+  .mn-tt__empty { padding: 24px; border: 2px dashed var(--line-2); border-radius: 18px; color: var(--mute); }
+  .mn-tt__empty[hidden] { display: none; }
+  .mn-tt__days { display: grid; gap: 12px; }
+  .mn-tt__day { display: grid; gap: 8px; }
+  .mn-tt__day[hidden] { display: none; }
+  .mn-tt__dayname { font-weight: 800; font-size: 15px; }
+  .mn-tt__sessions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .mn-tt-s { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); }
+  .mn-tt-s.is-clash { border-color: var(--coral-ink); background: var(--coral-soft); }
+  .mn-tt-s__time { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .mn-tt-s__name { font-weight: 700; }
+  .mn-tt-s__tag { flex-basis: 100%; font-size: 14px; font-weight: 700; color: var(--coral-ink); }
+  .mn-tt__total { font-weight: 800; }
+  .mn-tt__export { display: grid; gap: 12px; justify-items: start; }
+  .mn-tt__export .mn-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+  @media (min-width: 900px) {
+    .mn-tt { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); align-items: start; }
+    .mn-tt__pick { position: sticky; top: calc(var(--head-h) + 24px); }
+    .mn-tt__opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
