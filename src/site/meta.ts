@@ -33,7 +33,8 @@ export const meta: DemoMeta = {
       'Night study mode that follows the device and remembers your choice',
       'Focus timer with breaks, subject tags and a weekly minutes chart',
       'Searchable maths, physics and chemistry formula sheets, printable',
-      'Timetable builder: pick groups, clashes flagged, calendar file for your phone'
+      'Timetable builder: pick groups, clashes flagged, calendar file for your phone',
+      'Compare up to three groups side by side: fee, term price, hours and seats'
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -50,13 +51,14 @@ export const meta: DemoMeta = {
       'وضع دراسة ليلي يتبع جهازك ويحفظ اختيارك',
       'مؤقت تركيز مع استراحات ووسوم للمواد ومخطط دقائق الأسبوع',
       'أوراق قوانين قابلة للبحث في الرياضيات والفيزياء والكيمياء، وجاهزة للطباعة',
-      'منشئ جدول: اختر المجموعات، وتظهر التعارضات، وملف تقويم لهاتفك'
+      'منشئ جدول: اختر المجموعات، وتظهر التعارضات، وملف تقويم لهاتفك',
+      'قارن حتى ثلاث مجموعات: الرسوم وسعر الفصل والساعات والمقاعد'
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },
