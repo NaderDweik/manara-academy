@@ -46,6 +46,7 @@ export const meta: DemoMeta = {
       'Term recap card: focus hours, longest streak and cards known, as a picture',
       'Open hours: live places for the next two weeks, from the site\'s own API',
       'Session booking with a code in one short form',
+      'Guests move or cancel a session with a code or a private link',
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -75,12 +76,13 @@ export const meta: DemoMeta = {
       'بطاقة ملخص الفصل: ساعات التركيز وأطول سلسلة والبطاقات المتقنة، صورة للحفظ',
       'ساعات مفتوحة: الأماكن المتبقية مباشرةً لأسبوعين قادمين',
       'حجز الجلسات بنموذج قصير مع رمز للحجز',
+      'نقل حجز الجلسة أو إلغاؤه برمز أو رابط خاص',
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort', 'offline', 'privacy', 'class-notes', 'badges', 'recap', 'sessions'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort', 'offline', 'privacy', 'class-notes', 'badges', 'recap', 'sessions', 'manage'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings', 'Offline app', 'Privacy centre', 'Class notes', 'Badges', 'Term recap', 'Open hours'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'ملاحظات الحصة', 'الشارات', 'ملخص الفصل', 'ساعات مفتوحة'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings', 'Offline app', 'Privacy centre', 'Class notes', 'Badges', 'Term recap', 'Open hours', 'My session booking'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'ملاحظات الحصة', 'الشارات', 'ملخص الفصل', 'ساعات مفتوحة', 'حجز الجلسة'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },

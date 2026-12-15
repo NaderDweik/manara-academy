@@ -9,4 +9,5 @@ export const toolLinks: ToolLink[] = [
   { hash: '#/badges', en: 'Badges', ar: 'الشارات' },
   { hash: '#/recap', en: 'Term recap', ar: 'ملخص الفصل' },
   { hash: '#/sessions', en: 'Open hours', ar: 'ساعات مفتوحة' },
+  { hash: '#/manage', en: 'My session booking', ar: 'حجز الجلسة' },
 ];
