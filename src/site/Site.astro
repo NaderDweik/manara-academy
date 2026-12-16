@@ -23,6 +23,8 @@ const ph = photosFor('manara-academy');
 import MapArt from './MapArt.astro';
 import Portal from './Portal.astro';
 import StudyPlanner from '../features/study-planner/StudyPlanner.astro';
+import Flashcards from '../features/flashcards/Flashcards.astro';
+import { strings as cards } from '../features/flashcards/strings';
 import { strings as planner } from '../features/study-planner/strings';
 
 interface Props { lang: 'en' | 'ar'; }
@@ -35,6 +37,7 @@ const Q = t.quiz;
 const TE = t.teachers;
 const E = t.enrol;
 const P = planner[lang];
+const F = cards[lang];
 
 const fill = (s: string, vars: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
@@ -493,6 +496,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
           <p class="mn-kicker" data-rv>{Q.kicker}</p>
           <h1 class="mn-ptitle" id="mn-h-quiz" tabindex="-1" data-rv>{Q.title}</h1>
           <p class="mn-lede" data-rv>{Q.intro}</p>
+          <p class="mn-lede" data-rv><a class="mn-link" href="#/flashcards">{F.link}<Doodle name="arrow" size={18} /></a></p>
         </div>
       </header>
 
@@ -864,6 +868,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
       </div>
     </section>
     <StudyPlanner lang={lang} />
+    <Flashcards lang={lang} />
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -898,6 +903,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
           <ul class="mn-foot__links">
             {t.nav.items.map((i) => <li><a href={navHref(i.id)}>{i.label}</a></li>)}
             <li><a href="#/planner">{P.footLink}</a></li>
+            <li><a href="#/flashcards">{F.footLink}</a></li>
           </ul>
           <h2 class="mn-foot__h mn-foot__h--2">{t.footer.socialTitle}</h2>
           <ul class="mn-foot__social">
