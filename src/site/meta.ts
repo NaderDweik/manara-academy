@@ -29,7 +29,8 @@ export const meta: DemoMeta = {
       'Catalog search, plus a friendly 404 page',
       'Study planner: exam date and subjects in, a spaced weekly plan out',
       'Flashcards for every subject, with starter decks and spaced review',
-      'Average calculator with a what-do-I-need mode for upcoming exams'
+      'Average calculator with a what-do-I-need mode for upcoming exams',
+      'Night study mode that follows the device and remembers your choice'
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -42,7 +43,8 @@ export const meta: DemoMeta = {
       'بحث في الدورات، وصفحة خطأ 404 واضحة',
       'مخطط مذاكرة: موعد الامتحان والمواد، وخطة أسبوعية متوازنة',
       'بطاقات تعليمية لكل مادة، مع مجموعات جاهزة ومراجعة متباعدة',
-      'حاسبة معدل مع وضع «ماذا أحتاج» للامتحانات القادمة'
+      'حاسبة معدل مع وضع «ماذا أحتاج» للامتحانات القادمة',
+      'وضع دراسة ليلي يتبع جهازك ويحفظ اختيارك'
     ],
   },
   views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average'],
