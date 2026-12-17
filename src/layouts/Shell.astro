@@ -23,6 +23,16 @@ const icon = `data:image/svg+xml,${encodeURIComponent(mark)}`;
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href={meta.fontsUrl} />
+    <!-- Night study mode: apply the saved or device choice before first paint (no flash). -->
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem('manara:theme');
+          var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (t === 'night' || (t !== 'day' && dark)) document.documentElement.dataset.mnTheme = 'night';
+        } catch (e) { /* storage unavailable: light */ }
+      })();
+    </script>
   </head>
   <body>
     <slot />
