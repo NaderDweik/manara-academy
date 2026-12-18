@@ -26,6 +26,8 @@ import ThemeToggle from '../features/night-study-theme/ThemeToggle.astro';
 import StudyPlanner from '../features/study-planner/StudyPlanner.astro';
 import Flashcards from '../features/flashcards/Flashcards.astro';
 import AverageCalculator from '../features/average-calculator/AverageCalculator.astro';
+import FocusTimer from '../features/focus-timer/FocusTimer.astro';
+import { strings as focus } from '../features/focus-timer/strings';
 import { strings as calc } from '../features/average-calculator/strings';
 import { strings as cards } from '../features/flashcards/strings';
 import { strings as planner } from '../features/study-planner/strings';
@@ -42,6 +44,7 @@ const E = t.enrol;
 const P = planner[lang];
 const F = cards[lang];
 const A = calc[lang];
+const T = focus[lang];
 
 const fill = (s: string, vars: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
@@ -341,6 +344,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
           <p class="mn-lede" data-rv>{C.intro}</p>
           <p class="mn-lede" data-rv><a class="mn-link" href="#/planner">{P.link}<Doodle name="arrow" size={18} /></a></p>
           <p class="mn-lede" data-rv><a class="mn-link" href="#/average">{A.link}<Doodle name="arrow" size={18} /></a></p>
+          <p class="mn-lede" data-rv><a class="mn-link" href="#/focus">{T.link}<Doodle name="arrow" size={18} /></a></p>
         </div>
       </header>
 
@@ -876,6 +880,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
     <StudyPlanner lang={lang} />
     <Flashcards lang={lang} />
     <AverageCalculator lang={lang} />
+    <FocusTimer lang={lang} />
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -912,6 +917,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
             <li><a href="#/planner">{P.footLink}</a></li>
             <li><a href="#/flashcards">{F.footLink}</a></li>
             <li><a href="#/average">{A.footLink}</a></li>
+            <li><a href="#/focus">{T.footLink}</a></li>
           </ul>
           <h2 class="mn-foot__h mn-foot__h--2">{t.footer.socialTitle}</h2>
           <ul class="mn-foot__social">
