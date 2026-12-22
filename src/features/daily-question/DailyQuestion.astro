@@ -1,0 +1,287 @@
+---
+// View #/daily: one question per local day, answered once, with the full working and a streak.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+<section class="mn-view" data-view="daily" aria-labelledby="mn-h-daily" data-dq data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-daily" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-dq">
+    <article class="mn-qcard mn-dq__card" data-rv>
+      <p class="mn-dq__meta"><span data-dq-date></span> · <span data-dq-subj></span></p>
+      <form class="mn-dq__form" data-dq-form>
+        <fieldset class="mn-dq__set">
+          <legend class="mn-dq__q" data-dq-q></legend>
+          <p class="mn-dq__f" data-dq-f hidden></p>
+          <div class="mn-dq__opts" data-dq-opts></div>
+        </fieldset>
+        <p class="mn-dq__msg" data-dq-msg aria-live="polite" hidden></p>
+        <button class="mn-btn mn-btn--ink" type="submit" data-dq-submit disabled>{s.submit}</button>
+      </form>
+      <div class="mn-dq__result" data-dq-result aria-live="polite" hidden></div>
+    </article>
+
+    <aside class="mn-dq__side" data-rv>
+      <div class="mn-dq__box">
+        <p class="mn-dq__label">{s.streakLabel}</p>
+        <p class="mn-dq__big" data-dq-streak></p>
+        <p class="mn-dq__note" data-dq-streaknote></p>
+      </div>
+      <div class="mn-dq__box">
+        <p class="mn-dq__timer" data-dq-timer></p>
+        <p class="mn-dq__note">{s.saved}</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<script>
+  import { content } from '../../site/content';
+  import { todayKey } from '../study-planner/logic';
+  import { cleanAnswers, clock, isCorrect, questionFor, secondsUntilNext, streakAt, type Answers, type DailyItem } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-dq]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = (root.dataset.lang === 'ar' ? 'ar' : 'en') as 'en' | 'ar';
+    const s = strings[lang];
+    const t = content[lang];
+    const KEY = 'manara:daily';
+    const MAX_DAYS = 400;
+    const form = root.querySelector<HTMLFormElement>('[data-dq-form]')!;
+    const $ = <E extends HTMLElement = HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
+    const dateEl = $('[data-dq-date]');
+    const subjEl = $('[data-dq-subj]');
+    const qEl = $('[data-dq-q]');
+    const fEl = $('[data-dq-f]');
+    const optsEl = $('[data-dq-opts]');
+    const msgEl = $('[data-dq-msg]');
+    const submit = $<HTMLButtonElement>('[data-dq-submit]');
+    const result = $('[data-dq-result]');
+    const streakEl = $('[data-dq-streak]');
+    const streakNote = $('[data-dq-streaknote]');
+    const timerEl = $('[data-dq-timer]');
+    const fill = (str: string, vars: Record<string, string | number>) =>
+      str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    let shownDay = ''; // the day the page is showing; compared with today whenever it is used
+    let pending: number | null = null; // an option picked but not checked yet; kept when the view is re-shown
+    let ticker: number | null = null;
+
+    const loadAnswers = (): Answers => {
+      try {
+        return cleanAnswers(JSON.parse(window.localStorage.getItem(KEY) ?? 'null'));
+      } catch {
+        return {}; // unreadable storage is ignored
+      }
+    };
+    const saveAnswers = (answers: Answers) => {
+      const days = Object.keys(answers).sort().slice(-MAX_DAYS);
+      const keep: Answers = {};
+      for (const d of days) keep[d] = answers[d];
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(keep));
+      } catch {
+        /* storage unavailable: today's answer still shows until the page reloads */
+      }
+      return keep;
+    };
+
+    const optionText = (o: { en: string; ar: string }) => o[lang];
+    const streakText = (n: number) =>
+      n === 1 ? s.streakOne : n === 2 ? s.streakTwo : n <= 10 ? fill(s.streakFew, { n }) : fill(s.streakMany, { n });
+
+    /** Builds the page for the day that is today right now. */
+    const render = () => {
+      const today = todayKey(); // read now, never cached from load
+      if (today !== shownDay) pending = null; // a pick from yesterday does not carry over
+      shownDay = today;
+      const now = new Date();
+      dateEl.textContent = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+      const answers = loadAnswers();
+      const item: DailyItem | null = questionFor(today);
+      const streak = streakAt(answers, today);
+      streakEl.textContent = streak > 0 ? streakText(streak) : '0';
+      streakNote.textContent = answers[today] ? '' : streak > 0 ? s.streakOpen : s.streakNone;
+      if (!item) return;
+      subjEl.textContent = s.subjectNames[item.subject];
+      qEl.textContent = optionText(item.q);
+      fEl.hidden = !item.f;
+      fEl.textContent = item.f ?? '';
+      const saved = answers[today];
+      if (saved) pending = null;
+      optsEl.replaceChildren();
+      msgEl.hidden = true;
+      result.hidden = true;
+      result.replaceChildren();
+      item.opts.forEach((o, i) => {
+        const label = el('label', 'mn-dq__opt');
+        const input = el('input');
+        input.type = 'radio';
+        input.name = 'dq-pick';
+        input.value = String(i);
+        input.disabled = !!saved;
+        input.checked = saved ? saved.pick === i : pending === i;
+        const span = el('span', '', optionText(o));
+        if (item.ltr) span.dir = 'ltr';
+        label.append(input, span);
+        optsEl.append(label);
+      });
+      form.hidden = false;
+      if (saved) {
+        form.hidden = true;
+        showResult(item, saved.pick, true);
+      } else {
+        submit.disabled = pending === null;
+      }
+    };
+
+    const showResult = (item: DailyItem, pick: number, quiet: boolean) => {
+      result.hidden = false;
+      result.replaceChildren();
+      const right = isCorrect(item, pick);
+      const verdict = el('p', right ? 'mn-dq__verdict is-right' : 'mn-dq__verdict is-wrong');
+      verdict.textContent = right ? s.right : fill(s.wrong, { answer: optionText(item.opts[item.a]) });
+      result.append(verdict);
+      if (quiet) result.append(el('p', 'mn-dq__note', s.answered));
+      // Mark the options: the right one, and the one the student picked.
+      optsEl.querySelectorAll<HTMLLabelElement>('.mn-dq__opt').forEach((label, i) => {
+        if (i === item.a) label.append(el('span', 'mn-dq__tag', s.correctTag));
+        if (i === pick && !right) label.append(el('span', 'mn-dq__tag mn-dq__tag--you', s.yourAnswer));
+      });
+      const h = el('h2', 'mn-dq__h', s.explain);
+      const body = el('p', 'mn-dq__why', optionText(item.why));
+      result.append(h, body);
+    };
+
+    form.addEventListener('change', () => {
+      const picked = form.querySelector<HTMLInputElement>('input[name="dq-pick"]:checked');
+      pending = picked ? Number(picked.value) : null;
+      submit.disabled = !picked;
+      if (picked) msgEl.hidden = true;
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const today = todayKey(); // read when the answer is given
+      if (today !== shownDay) {
+        render();
+        msgEl.textContent = s.dayChanged;
+        msgEl.hidden = false;
+        return;
+      }
+      const picked = form.querySelector<HTMLInputElement>('input[name="dq-pick"]:checked');
+      if (!picked) {
+        msgEl.textContent = s.pickFirst;
+        msgEl.hidden = false;
+        return;
+      }
+      const item = questionFor(today);
+      if (!item) return;
+      const answers = loadAnswers();
+      if (answers[today]) {
+        render(); // already answered on another tab
+        return;
+      }
+      answers[today] = { id: item.id, pick: Number(picked.value) };
+      pending = null;
+      saveAnswers(answers);
+      render();
+    });
+
+    /** Countdown to midnight. Runs only while the view is on screen and the tab is visible. */
+    const tick = () => {
+      if (todayKey() !== shownDay) {
+        render();
+        return;
+      }
+      timerEl.textContent = fill(s.countdown, { time: clock(secondsUntilNext(new Date())) });
+    };
+    const start = () => {
+      if (ticker !== null) return;
+      render(); // reads the day and the saved answer again each time the page is shown
+      tick();
+      ticker = window.setInterval(tick, 1000);
+    };
+    const stop = () => {
+      if (ticker !== null) window.clearInterval(ticker);
+      ticker = null;
+    };
+    const sync = () => {
+      const inView = root.hidden === false && root.getBoundingClientRect().height > 0;
+      if (inView && document.visibilityState === 'visible') start();
+      else stop();
+    };
+
+    // The observer reports when the view is shown or hidden by the router, or scrolled out of sight.
+    const io = new IntersectionObserver((entries) => {
+      const visible = entries.some((en) => en.isIntersecting);
+      if (visible && document.visibilityState === 'visible') start();
+      else stop();
+    });
+    io.observe(root);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') sync();
+      else stop();
+    });
+    window.addEventListener('pagehide', stop);
+  }
+</script>
+
+<style is:global>
+  .mn-dq { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-dq__card { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-dq__meta { font-weight: 800; color: var(--mute); }
+  .mn-dq__set { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 14px; }
+  .mn-dq__q { padding: 0; font-family: var(--fd); font-weight: 800; font-size: clamp(1.25rem, 2.6vw, 1.6rem); line-height: 1.3; }
+  .mn-dq__f, .mn-dq__why { font-family: var(--fd); font-weight: 800; font-size: 1.15rem; overflow-wrap: anywhere; }
+  .mn-dq__f { padding: 12px 14px; border: 2px dashed var(--line-2); border-radius: 14px; background: var(--amber-soft); color: var(--ink); }
+  .mn-dq__f[hidden] { display: none; }
+  .mn-dq__why { font-family: var(--fb); font-weight: 600; font-size: 1.02rem; line-height: 1.6; }
+  .mn-dq__opts { display: grid; gap: 10px; }
+  .mn-dq__opt { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); font-weight: 700; cursor: pointer; }
+  .mn-dq__opt input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .mn-dq__opt:has(input:checked) { background: var(--amber-soft); box-shadow: var(--sh-sm); }
+  .mn-dq__opt:has(input:disabled) { cursor: default; }
+  .mn-dq__opt:has(input:focus-visible) { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-dq__opt::before { content: ''; flex: none; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 50%; background: var(--card); }
+  .mn-dq__opt:has(input:checked)::before { background: var(--ink); box-shadow: inset 0 0 0 4px var(--card); }
+  .mn-dq__tag { margin-inline-start: auto; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 99px; background: var(--mint-soft); color: var(--ink); font-size: 13px; font-weight: 800; }
+  .mn-dq__tag--you { background: var(--coral-soft); }
+  .mn-dq__msg, .mn-dq__verdict { padding: 12px 14px; border-radius: 14px; font-weight: 800; }
+  .mn-dq__msg { background: var(--coral-soft); color: var(--coral-ink); }
+  .mn-dq__msg[hidden] { display: none; }
+  .mn-dq__verdict.is-right { background: var(--mint-soft); color: var(--ink); }
+  .mn-dq__verdict.is-wrong { background: var(--coral-soft); color: var(--ink); }
+  .mn-dq__result { display: grid; gap: 12px; padding-top: 6px; border-top: 2px solid var(--ink); }
+  .mn-dq__result[hidden] { display: none; }
+  .mn-dq__h { font-family: var(--fd); font-weight: 800; font-size: 1.2rem; }
+  .mn-dq__note { font-size: 14px; color: var(--mute); }
+  .mn-dq__form > .mn-btn { margin-top: 14px; justify-self: start; }
+  .mn-dq__form > .mn-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }
+  .mn-dq__form[hidden] { display: none; }
+  .mn-dq__side { display: grid; gap: 16px; align-content: start; }
+  .mn-dq__box { display: grid; gap: 6px; padding: 20px; border: 2px solid var(--ink); border-radius: 20px; background: var(--card); box-shadow: var(--sh-sm); }
+  .mn-dq__label { font-weight: 800; font-size: 15px; }
+  .mn-dq__big { font-family: var(--fd); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.1; }
+  .mn-dq__timer { font-family: var(--fd); font-weight: 800; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  @media (min-width: 900px) {
+    .mn-dq { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); align-items: start; }
+  }
+</style>
