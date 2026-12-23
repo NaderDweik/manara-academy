@@ -36,6 +36,8 @@ import CompareCourses from '../features/compare-courses/CompareCourses.astro';
 import { strings as compare } from '../features/compare-courses/strings';
 import DailyQuestion from '../features/daily-question/DailyQuestion.astro';
 import { strings as daily } from '../features/daily-question/strings';
+import MistakeNotebook from '../features/mistake-notebook/MistakeNotebook.astro';
+import { strings as notebook } from '../features/mistake-notebook/strings';
 import { strings as calc } from '../features/average-calculator/strings';
 import { strings as cards } from '../features/flashcards/strings';
 import { strings as planner } from '../features/study-planner/strings';
@@ -57,6 +59,7 @@ const X = formulas[lang];
 const TT = timetable[lang];
 const CP = compare[lang];
 const DQ = daily[lang];
+const NB = notebook[lang];
 
 const fill = (s: string, vars: Record<string, string | number>) =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
@@ -360,6 +363,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
           <p class="mn-lede" data-rv><a class="mn-link" href="#/timetable">{TT.link}<Doodle name="arrow" size={18} /></a></p>
           <p class="mn-lede" data-rv><a class="mn-link" href="#/compare">{CP.link}<Doodle name="arrow" size={18} /></a></p>
           <p class="mn-lede" data-rv><a class="mn-link" href="#/daily">{DQ.link}<Doodle name="arrow" size={18} /></a></p>
+          <p class="mn-lede" data-rv><a class="mn-link" href="#/notebook">{NB.link}<Doodle name="arrow" size={18} /></a></p>
         </div>
       </header>
 
@@ -901,6 +905,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
     <TimetableBuilder lang={lang} />
     <CompareCourses lang={lang} />
     <DailyQuestion lang={lang} />
+    <MistakeNotebook lang={lang} />
   </main>
 
   <!-- ============ FOOTER ============ -->
@@ -942,6 +947,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
             <li><a href="#/timetable">{TT.footLink}</a></li>
             <li><a href="#/compare">{CP.footLink}</a></li>
             <li><a href="#/daily">{DQ.footLink}</a></li>
+            <li><a href="#/notebook">{NB.footLink}</a></li>
           </ul>
           <h2 class="mn-foot__h mn-foot__h--2">{t.footer.socialTitle}</h2>
           <ul class="mn-foot__social">
@@ -986,6 +992,8 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
     type TeacherId,
   } from './content';
   import { renderPortal, isEnrolment, type Enrolment } from './portal';
+  import { cleanMistakes, recordMistakes } from '../features/mistake-notebook/logic';
+  import { todayKey } from '../features/study-planner/logic';
 
   const root = document.querySelector<HTMLElement>('[data-mn]');
   if (root) init(root);
@@ -1560,6 +1568,7 @@ const homeTeachers: TeacherId[] = ['yazan', 'hala', 'dima', 'kareem'];
       saved = { subject: r.subject, band: r.band, qs: r.qs, picks: r.picks, score: r.score, level, course: rec.course, alt: rec.alt, name: r.name };
       manualSetup = false;
       store.set('quiz', saved);
+      store.set('mistakes', recordMistakes(cleanMistakes(store.get<unknown>('mistakes')), r.subject, r.qs, r.picks, todayKey()));
       syncSavedUi();
       showStage('result');
       renderResult(saved, true);
