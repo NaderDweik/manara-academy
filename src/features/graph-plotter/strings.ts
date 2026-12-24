@@ -1,0 +1,53 @@
+const en = {
+  kicker: 'Graph plotter',
+  title: 'Type a function, then pan and zoom',
+  lead: 'Type a formula in x and see its graph. Drag to move the picture, zoom in and out, and see where the graph crosses the x-axis.',
+  label: 'Function f(x) =',
+  plot: 'Plot',
+  help: 'Use x as the variable. You can write 2x, x^2, (x+1)/(x-2), sqrt(x), sin(x), cos(x), tan(x), ln(x), log(x) (base 10), exp(x), abs(x), pi and e.',
+  examples: 'Try',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  reset: 'Reset view',
+  region: 'Graph. Drag to move it. Arrow keys move it, plus and minus zoom, zero resets the view.',
+  roots: 'Roots in view: {list}',
+  noRoots: 'No roots in the part you can see.',
+  errors: {
+    empty: 'Type a function first, for example 2x + 1.',
+    char: 'That symbol is not allowed. Use numbers, x, the four operations, ^, brackets and the names in the help.',
+    syntax: 'The formula is not complete. Check the end of it.',
+    paren: 'Check the brackets. Every ( needs a ).',
+    name: 'Use x as the variable, and only the names listed in the help.',
+    noBrackets: 'Put brackets after a function name, like sin(x).',
+  },
+  footLink: 'Graph plotter',
+  link: 'Open the graph plotter',
+};
+
+const ar: typeof en = {
+  kicker: 'راسم الدوال',
+  title: 'اكتب الدالة، ثم حرّك الرسم وكبّره',
+  lead: 'اكتب صيغة بدلالة x وشاهد رسمها. اسحب لتحريك الشكل، وكبّره وصغّره، وشاهد النقاط التي يقطع فيها الرسم محور السينات.',
+  label: 'الدالة f(x) =',
+  plot: 'ارسم',
+  help: 'استخدم x للمتغير. يمكنك كتابة 2x و x^2 و (x+1)/(x-2) و sqrt(x) و sin(x) و cos(x) و tan(x) و ln(x) و log(x) للأساس 10 و exp(x) و abs(x) و pi و e.',
+  examples: 'جرّب',
+  zoomIn: 'تكبير',
+  zoomOut: 'تصغير',
+  reset: 'إعادة العرض',
+  region: 'الرسم. اسحب لتحريكه. مفاتيح الأسهم تحركه، والجمع والطرح يكبّران ويصغّران، والصفر يعيد العرض.',
+  roots: 'الجذور في العرض: {list}',
+  noRoots: 'لا توجد جذور في الجزء الظاهر.',
+  errors: {
+    empty: 'اكتب دالة أولاً، مثلاً 2x + 1.',
+    char: 'هذا الرمز غير مسموح. استخدم الأرقام وx والعمليات الأربع و^ والأقواس والأسماء المذكورة في المساعدة.',
+    syntax: 'الصيغة غير مكتملة. تحقّق من نهايتها.',
+    paren: 'تحقّق من الأقواس. كل ( تحتاج إلى ).',
+    name: 'استخدم x للمتغير، والأسماء المذكورة في المساعدة فقط.',
+    noBrackets: 'ضع قوسين بعد اسم الدالة، مثلاً sin(x).',
+  },
+  footLink: 'راسم الدوال',
+  link: 'افتح راسم الدوال',
+};
+
+export const strings = { en, ar };

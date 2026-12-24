@@ -1,0 +1,244 @@
+---
+// View #/graph: type a function of x, then pan and zoom the graph. Roots in view are listed.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+const first = 'x^2 - 5x + 6';
+const examples = ['x^2 - 5x + 6', 'sin(x)', '1/x'];
+---
+<section class="mn-view" data-view="graph" aria-labelledby="mn-h-graph" data-gp data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-graph" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap mn-gp">
+    <article class="mn-qcard mn-gp__panel" data-rv>
+      <form class="mn-gp__form" data-gp-form novalidate>
+        <div class="mn-field">
+          <label class="mn-label" for="mn-gp-fn">{s.label}</label>
+          <input id="mn-gp-fn" type="text" name="fn" value={first} dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mn-gp-help mn-gp-err" data-gp-input />
+        </div>
+        <p class="mn-gp__help" id="mn-gp-help">{s.help}</p>
+        <p class="mn-gp__err" id="mn-gp-err" data-gp-err aria-live="polite" hidden></p>
+        <div class="mn-gp__row">
+          <button class="mn-btn mn-btn--ink" type="submit">{s.plot}</button>
+          <span class="mn-gp__try">{s.examples}:</span>
+          <div class="mn-chips">
+            {examples.map((e) => <button class="mn-chip" type="button" data-gp-ex={e} dir="ltr">{e}</button>)}
+          </div>
+        </div>
+      </form>
+
+      <div class="mn-gp__plot" tabindex="0" role="region" aria-label={s.region} data-gp-plot>
+        <svg class="mn-gp__svg" data-gp-svg focusable="false" aria-hidden="true"></svg>
+      </div>
+      <div class="mn-gp__tools">
+        <button class="mn-chip" type="button" data-gp-zoomin>{s.zoomIn}</button>
+        <button class="mn-chip" type="button" data-gp-zoomout>{s.zoomOut}</button>
+        <button class="mn-chip" type="button" data-gp-reset>{s.reset}</button>
+      </div>
+      <p class="mn-gp__roots" data-gp-roots aria-live="polite"></p>
+    </article>
+  </div>
+</section>
+
+<script>
+  import { bounds, curvePath, DEFAULT_VIEW, findRoots, fmt, niceStep, pan, parseFunction, zoomAt, type Fn, type View } from './logic';
+  import { strings } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-gp]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const lang = (root.dataset.lang === 'ar' ? 'ar' : 'en') as 'en' | 'ar';
+    const s = strings[lang];
+    const NS = 'http://www.w3.org/2000/svg';
+    const $ = <E extends Element = HTMLElement>(sel: string) => root.querySelector<E>(sel)!;
+    const form = $<HTMLFormElement>('[data-gp-form]');
+    const input = $<HTMLInputElement>('[data-gp-input]');
+    const errEl = $('[data-gp-err]');
+    const plot = $<HTMLElement>('[data-gp-plot]');
+    const svg = $<SVGSVGElement>('[data-gp-svg]');
+    const rootsEl = $('[data-gp-roots]');
+    const fill = (str: string, vars: Record<string, string>) =>
+      str.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+    const svgEl = (tag: string, attrs: Record<string, string | number>, cls = '') => {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      if (cls) n.setAttribute('class', cls);
+      return n;
+    };
+
+    let fn: Fn | null = null;
+    let view: View = { ...DEFAULT_VIEW };
+    let drag: { x: number; y: number } | null = null;
+
+    const draw = () => {
+      const w = plot.clientWidth;
+      const h = plot.clientHeight;
+      if (!w || !h) return;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.replaceChildren();
+      const b = bounds(view, w, h);
+      const px = (x: number) => w / 2 + (x - view.cx) * view.scale;
+      const py = (y: number) => h / 2 - (y - view.cy) * view.scale;
+      const sx = niceStep(b.xmax - b.xmin);
+      const sy = niceStep(b.ymax - b.ymin);
+      // Grid and labels.
+      for (let k = Math.ceil(b.xmin / sx); k * sx <= b.xmax; k++) {
+        const x = k * sx;
+        svg.append(svgEl('line', { x1: px(x), x2: px(x), y1: 0, y2: h }, 'mn-gp__grid'));
+      }
+      for (let k = Math.ceil(b.ymin / sy); k * sy <= b.ymax; k++) {
+        const y = k * sy;
+        svg.append(svgEl('line', { x1: 0, x2: w, y1: py(y), y2: py(y) }, 'mn-gp__grid'));
+      }
+      // Axes, kept inside the plot when the origin is off screen.
+      const ax = Math.min(Math.max(py(0), 18), h - 8);
+      const ay = Math.min(Math.max(px(0), 8), w - 8);
+      svg.append(svgEl('line', { x1: 0, x2: w, y1: ax, y2: ax }, 'mn-gp__axis'));
+      svg.append(svgEl('line', { x1: ay, x2: ay, y1: 0, y2: h }, 'mn-gp__axis'));
+      for (let k = Math.ceil(b.xmin / sx); k * sx <= b.xmax; k++) {
+        const x = k * sx;
+        if (Math.abs(x) < 1e-9) continue;
+        const t = svgEl('text', { x: px(x) + 4, y: ax - 6 }, 'mn-gp__tick');
+        t.textContent = fmt(x);
+        svg.append(t);
+      }
+      for (let k = Math.ceil(b.ymin / sy); k * sy <= b.ymax; k++) {
+        const y = k * sy;
+        if (Math.abs(y) < 1e-9) continue;
+        const t = svgEl('text', { x: ay + 6, y: py(y) - 4 }, 'mn-gp__tick');
+        t.textContent = fmt(y);
+        svg.append(t);
+      }
+      if (!fn) return;
+      svg.append(svgEl('path', { d: curvePath(fn, view, w, h) }, 'mn-gp__curve'));
+      const roots = findRoots(fn, b.xmin, b.xmax);
+      for (const r of roots) {
+        const y0 = py(0);
+        if (y0 < 0 || y0 > h) break;
+        svg.append(svgEl('circle', { cx: px(r), cy: y0, r: 6 }, 'mn-gp__root'));
+      }
+      rootsEl.textContent = roots.length
+        ? fill(s.roots, { list: roots.map((r) => `x = ${fmt(r)}`).join(lang === 'ar' ? '، ' : ', ') })
+        : s.noRoots;
+    };
+
+    const plotText = (text: string) => {
+      const r = parseFunction(text);
+      if (!r.ok) {
+        errEl.textContent = s.errors[r.error];
+        errEl.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        return;
+      }
+      fn = r.fn;
+      errEl.hidden = true;
+      errEl.textContent = '';
+      input.removeAttribute('aria-invalid');
+      draw();
+    };
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      plotText(input.value);
+    });
+    root.querySelectorAll<HTMLButtonElement>('[data-gp-ex]').forEach((b) =>
+      b.addEventListener('click', () => {
+        input.value = b.dataset.gpEx ?? '';
+        plotText(input.value);
+      }),
+    );
+
+    const zoom = (factor: number, px = plot.clientWidth / 2, py = plot.clientHeight / 2) => {
+      view = zoomAt(view, factor, px, py, plot.clientWidth, plot.clientHeight);
+      draw();
+    };
+    $('[data-gp-zoomin]').addEventListener('click', () => zoom(1.5));
+    $('[data-gp-zoomout]').addEventListener('click', () => zoom(1 / 1.5));
+    $('[data-gp-reset]').addEventListener('click', () => {
+      view = { ...DEFAULT_VIEW };
+      draw();
+    });
+
+    plot.addEventListener('keydown', (e) => {
+      const step = 40;
+      const moves: Record<string, [number, number]> = {
+        ArrowLeft: [step, 0],
+        ArrowRight: [-step, 0],
+        ArrowUp: [0, step],
+        ArrowDown: [0, -step],
+      };
+      if (e.key in moves) {
+        e.preventDefault();
+        const [dx, dy] = moves[e.key];
+        view = pan(view, dx, dy);
+        draw();
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        zoom(1.5);
+      } else if (e.key === '-') {
+        e.preventDefault();
+        zoom(1 / 1.5);
+      } else if (e.key === '0') {
+        e.preventDefault();
+        view = { ...DEFAULT_VIEW };
+        draw();
+      }
+    });
+
+    plot.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY };
+      plot.setPointerCapture(e.pointerId);
+    });
+    plot.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      view = pan(view, e.clientX - drag.x, e.clientY - drag.y);
+      drag = { x: e.clientX, y: e.clientY };
+      draw();
+    });
+    const endDrag = () => (drag = null);
+    plot.addEventListener('pointerup', endDrag);
+    plot.addEventListener('pointercancel', endDrag);
+    plot.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = plot.getBoundingClientRect();
+      zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    new ResizeObserver(() => draw()).observe(plot);
+    plotText(input.value);
+  }
+</script>
+
+<style is:global>
+  .mn-gp { display: grid; gap: clamp(24px, 4vw, 40px); padding-block: clamp(32px, 5vw, 56px) clamp(64px, 9vw, 112px); }
+  .mn-gp__panel { display: grid; gap: 18px; align-content: start; min-width: 0; }
+  .mn-gp__form { display: grid; gap: 14px; }
+  .mn-gp__help { font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
+  .mn-gp__err { padding: 12px 14px; border-radius: 14px; background: var(--coral-soft); color: var(--coral-ink); font-weight: 800; }
+  .mn-gp__err[hidden] { display: none; }
+  .mn-gp__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .mn-gp__row > .mn-btn { min-height: 44px; }
+  .mn-gp__try { font-weight: 800; color: var(--mute); }
+  .mn-gp__plot { position: relative; height: clamp(300px, 46vw, 440px); border: 2px solid var(--ink); border-radius: 18px; background: var(--card); overflow: hidden; touch-action: none; cursor: grab; }
+  .mn-gp__plot:active { cursor: grabbing; }
+  .mn-gp__plot:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .mn-gp__svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+  .mn-gp__grid { stroke: var(--line-2); stroke-width: 1; opacity: 0.55; }
+  .mn-gp__axis { stroke: var(--ink); stroke-width: 2; }
+  .mn-gp__tick { fill: var(--mute); font-size: 12px; font-weight: 700; font-family: var(--fb); }
+  .mn-gp__curve { fill: none; stroke: var(--coral-ink); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+  .mn-gp__root { fill: var(--amber); stroke: var(--ink); stroke-width: 2; }
+  .mn-gp__tools { display: flex; flex-wrap: wrap; gap: 10px; }
+  .mn-gp__tools > .mn-chip { min-height: 44px; }
+  .mn-gp__roots { font-family: var(--fd); font-weight: 800; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .mn-gp .mn-field input[aria-invalid='true'] { border-color: var(--coral-ink); box-shadow: 0 0 0 3px var(--coral-soft); }
+  .mn-gp .mn-chip:focus-visible, .mn-gp .mn-btn:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+</style>
