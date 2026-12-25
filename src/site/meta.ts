@@ -37,7 +37,8 @@ export const meta: DemoMeta = {
       'Compare up to three groups side by side: fee, term price, hours and seats',
       'Question of the day from maths, physics and English, with streak and full working',
       'Mistake notebook: wrong quiz answers saved and practised again until right',
-      'Graph plotter: type a function, pan, zoom, see where it crosses the axis'
+      'Graph plotter: type a function, pan, zoom, see where it crosses the axis',
+      'Comfort settings: text size, stronger contrast, a plain font and reduced motion',
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -58,13 +59,14 @@ export const meta: DemoMeta = {
       'قارن حتى ثلاث مجموعات: الرسوم وسعر الفصل والساعات والمقاعد',
       'سؤال اليوم من الرياضيات والفيزياء والإنجليزي، مع سلسلة أيام والحل الكامل',
       'دفتر الأخطاء: تُحفظ إجابات اختبار المستوى الخاطئة وتُراجع حتى تصيب',
-      'راسم الدوال: اكتب دالة، وحرّكها وكبّرها، وشاهد أين تقطع محور السينات'
+      'راسم الدوال: اكتب دالة، وحرّكها وكبّرها، وشاهد أين تقطع محور السينات',
+      'إعدادات الراحة: حجم النص وتباين أقوى وخط بسيط وحركة أقل',
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },
