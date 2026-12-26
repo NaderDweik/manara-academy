@@ -39,6 +39,7 @@ export const meta: DemoMeta = {
       'Mistake notebook: wrong quiz answers saved and practised again until right',
       'Graph plotter: type a function, pan, zoom, see where it crosses the axis',
       'Comfort settings: text size, stronger contrast, a plain font and reduced motion',
+      'Installable app that opens without a connection',
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -61,12 +62,13 @@ export const meta: DemoMeta = {
       'دفتر الأخطاء: تُحفظ إجابات اختبار المستوى الخاطئة وتُراجع حتى تصيب',
       'راسم الدوال: اكتب دالة، وحرّكها وكبّرها، وشاهد أين تقطع محور السينات',
       'إعدادات الراحة: حجم النص وتباين أقوى وخط بسيط وحركة أقل',
+      'تطبيق قابل للتثبيت يفتح دون إنترنت',
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort', 'offline'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings', 'Offline app'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة', 'التطبيق دون إنترنت'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },
