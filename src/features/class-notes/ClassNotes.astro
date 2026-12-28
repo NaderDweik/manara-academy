@@ -1,0 +1,204 @@
+---
+// View #/class-notes: a note with simple maths marks, drawn like a ruled sheet, shared by a link.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+<section class="mn-view kt-view" data-view="class-notes" aria-labelledby="mn-h-class-notes" data-cn data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-class-notes" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap cn">
+    <div class="kt-grid">
+      <section class="kt-card" data-cn-editor aria-labelledby="cn-h-write">
+        <h2 id="cn-h-write">{s.write}</h2>
+        <label class="kt-field">{s.noteTitle}
+          <input type="text" maxlength="80" autocomplete="off" dir="auto" data-cn-title />
+        </label>
+        <label class="kt-field">{s.noteBody}
+          <textarea rows="10" maxlength="4000" dir="auto" data-cn-body aria-describedby="cn-body-hint"></textarea>
+        </label>
+        <p class="cn-hint" id="cn-body-hint">{s.bodyHint}</p>
+        <p class="cn-hint" data-cn-saved></p>
+        <div class="kt-row">
+          <button class="mn-btn mn-btn--ink" type="button" data-cn-make>{s.make}</button>
+        </div>
+        <div class="cn-linkbox" data-cn-linkbox hidden>
+          <label class="kt-field">{s.linkField}
+            <input type="text" readonly dir="ltr" data-cn-link />
+          </label>
+          <button class="mn-btn mn-btn--ghost" type="button" data-cn-copy>{s.copy}</button>
+        </div>
+        <div class="cn-tips">
+          <h3>{s.tipsTitle}</h3>
+          <ul>
+            {s.tips.map(([code, text]) => (
+              <li><code>{code}</code><span>{text}</span></li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section class="kt-card" aria-labelledby="cn-h-preview">
+        <h2 id="cn-h-preview">{s.previewTitle}</h2>
+        <div class="cn-sheet" data-cn-sheet></div>
+      </section>
+
+      <section class="kt-card" data-cn-shared aria-labelledby="cn-h-shared" hidden>
+        <h2 id="cn-h-shared">{s.sharedTitle}</h2>
+        <p>{s.sharedText}</p>
+        <button class="mn-btn mn-btn--ghost" type="button" data-cn-own>{s.writeOwn}</button>
+      </section>
+    </div>
+    <p class="kt-status" role="status" aria-live="polite" data-cn-status></p>
+  </div>
+</section>
+
+<style is:global>
+  .cn-hint { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
+  .cn-linkbox { display: grid; gap: 10px; margin-top: 4px; }
+  .cn-tips { margin-top: 18px; }
+  .kt-view .cn-tips h3 { margin: 0 0 8px; font-size: 1rem; }
+  .cn-tips ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .cn-tips li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 15px; }
+  .cn-tips code { direction: ltr; padding: 2px 8px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 8px; font-weight: 700; }
+  .cn-sheet { position: relative; min-height: 280px; padding-block: 14px; padding-inline: 52px 20px; border-radius: 8px; font-size: 1.05rem; line-height: 32px; overflow-wrap: anywhere;
+    background-color: color-mix(in srgb, currentColor 3%, transparent);
+    background-image: repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in srgb, currentColor 14%, transparent) 31px 32px); }
+  .cn-sheet::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 40px; width: 1px; background: color-mix(in srgb, currentColor 30%, transparent); }
+  .cn-sheet .cn-title { margin: 0; font-size: 1.3rem; font-weight: 800; line-height: 32px; }
+  .cn-sheet .cn-line { margin: 0; min-height: 32px; }
+  .cn-sheet .cn-empty { margin: 0; opacity: 1; font-style: italic; }
+  .cn-sheet sup, .cn-sheet sub { font-size: .7em; line-height: 0; }
+  .cn-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; font-size: .9em; line-height: 1.15; text-align: center; padding-inline: 2px; }
+  .cn-num { padding-inline: 4px; border-bottom: 2px solid currentColor; }
+  .cn-den { padding-inline: 4px; }
+  .cn-root { white-space: nowrap; }
+  .cn-radicand { padding-inline: 3px; border-top: 2px solid currentColor; }
+  .kt-view .kt-field textarea { font-family: inherit; line-height: 1.6; resize: vertical; }
+  @media (prefers-reduced-motion: reduce) { .cn-sheet { scroll-behavior: auto; } }
+</style>
+
+<script>
+  import { cleanNote, decodeNote, encodeNote, hasPhoneNumber, KEY, parseMaths, type Note, type Part } from './logic';
+  import { ar, en } from './strings';
+
+  const root = document.querySelector<HTMLElement>('[data-cn]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const s = root.dataset.lang === 'ar' ? ar : en;
+    const $ = <T extends HTMLElement = HTMLElement>(n: string) => root.querySelector<T>(`[data-cn-${n}]`)!;
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+    const [title, body] = [$<HTMLInputElement>('title'), $<HTMLTextAreaElement>('body')];
+    const [sheet, status, saved, editor, shared] = [$('sheet'), $('status'), $('saved'), $('editor'), $('shared')];
+    const [make, linkBox, link, copy, own] = [$<HTMLButtonElement>('make'), $('linkbox'), $<HTMLInputElement>('link'), $<HTMLButtonElement>('copy'), $<HTMLButtonElement>('own')];
+
+    const read = (): Note => {
+      try { return cleanNote(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return cleanNote(null); }
+    };
+    const save = (n: Note): boolean => {
+      try { localStorage.setItem(KEY, JSON.stringify(n)); return true; } catch { return false; }
+    };
+
+    const part = (p: Part): Node => {
+      if (p.kind === 'text') return document.createTextNode(p.text);
+      if (p.kind === 'frac') {
+        const f = el('span', 'cn-frac');
+        f.dir = 'ltr';
+        f.append(el('span', 'cn-num', p.num), el('span', 'cn-den', p.den));
+        return f;
+      }
+      if (p.kind === 'root') {
+        const r = el('span', 'cn-root');
+        r.dir = 'ltr';
+        r.append('√', el('span', 'cn-radicand', p.text));
+        return r;
+      }
+      const x = el(p.kind === 'sup' ? 'sup' : 'sub', 'cn-script', p.text);
+      x.dir = 'ltr';
+      return x;
+    };
+
+    const paint = (n: Note) => {
+      const nodes: Node[] = [];
+      if (n.title.trim()) { const t = el('p', 'cn-title', n.title); t.dir = 'auto'; nodes.push(t); }
+      for (const line of n.body.split('\n')) {
+        const p = el('p', line.trim() ? 'cn-line' : 'cn-line cn-gap');
+        p.dir = 'auto';
+        p.append(...parseMaths(line).map(part));
+        nodes.push(p);
+      }
+      if (!n.title.trim() && !n.body.trim()) { sheet.replaceChildren(el('p', 'cn-empty', s.empty)); return; }
+      sheet.replaceChildren(...nodes);
+    };
+
+    const typed = (): Note => ({ title: title.value, body: body.value });
+
+    const showShared = () => {
+      const d = new URLSearchParams(location.hash.split('?')[1] ?? '').get('d');
+      status.textContent = '';
+      if (d === null) { editor.hidden = false; shared.hidden = true; paint(typed()); return; }
+      const got = decodeNote(d);
+      if (got.ok) {
+        editor.hidden = true;
+        shared.hidden = false;
+        paint(got.note);
+        return;
+      }
+      editor.hidden = false;
+      shared.hidden = true;
+      status.textContent = s.broken;
+      paint(typed());
+    };
+
+    title.addEventListener('input', () => onEdit());
+    body.addEventListener('input', () => onEdit());
+    function onEdit() {
+      const ok = save(typed());
+      saved.textContent = ok ? s.saved : '';
+      linkBox.hidden = true;
+      paint(typed());
+    }
+
+    make.addEventListener('click', () => {
+      const n = typed();
+      linkBox.hidden = true;
+      if (hasPhoneNumber(`${n.title}\n${n.body}`)) { status.textContent = s.phone; return; }
+      const token = encodeNote(n);
+      if (!token) { status.textContent = s.tooLong; return; }
+      link.value = `${location.origin}${location.pathname}#/class-notes?d=${token}`;
+      linkBox.hidden = false;
+      status.textContent = s.linkReady;
+    });
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(link.value);
+        status.textContent = s.copied;
+      } catch {
+        link.select();
+        status.textContent = s.copyFailed;
+      }
+    });
+    own.addEventListener('click', () => { location.hash = '#/class-notes'; });
+
+    const mine = read();
+    title.value = mine.title;
+    body.value = mine.body;
+    saved.textContent = mine.title || mine.body ? s.saved : '';
+    showShared();
+    // read the link again each time the page is opened
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/class-notes')) showShared(); });
+  }
+</script>

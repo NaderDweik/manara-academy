@@ -1,6 +1,7 @@
 ---
 // View #/formulas: searchable formula sheets for maths, physics and chemistry, printable.
 import { strings } from './strings';
+import { strings as notes } from '../class-notes/strings';
 interface Props { lang: 'en' | 'ar'; }
 const { lang } = Astro.props;
 const s = strings[lang];
@@ -13,6 +14,7 @@ const FILTERS = ['all', ...SUBJECTS] as const;
       <p class="mn-kicker" data-rv>{s.kicker}</p>
       <h1 class="mn-ptitle" id="mn-h-formulas" tabindex="-1" data-rv>{s.title}</h1>
       <p class="mn-lede" data-rv>{s.lead}</p>
+      <p data-rv><a class="mn-btn mn-btn--ghost" href="#/class-notes">{notes[lang].fromFormulas}</a></p>
     </div>
   </header>
 
