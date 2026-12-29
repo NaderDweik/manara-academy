@@ -1,0 +1,114 @@
+---
+// View #/badges: four tracks of learning badges, each with three medals and a bar to the next one.
+import { strings } from './strings';
+interface Props { lang: 'en' | 'ar'; }
+const { lang } = Astro.props;
+const s = strings[lang];
+---
+<section class="mn-view kt-view" data-view="badges" aria-labelledby="mn-h-badges" data-bd data-lang={lang} hidden>
+  <header class="mn-phead mn-paper">
+    <div class="mn-wrap">
+      <p class="mn-kicker" data-rv>{s.kicker}</p>
+      <h1 class="mn-ptitle" id="mn-h-badges" tabindex="-1" data-rv>{s.title}</h1>
+      <p class="mn-lede" data-rv>{s.lead}</p>
+    </div>
+  </header>
+
+  <div class="mn-wrap bd">
+    <ul class="bd-shelf" data-bd-list></ul>
+    <p class="bd-empty" data-bd-empty hidden>{s.empty}</p>
+    <p class="kt-status" role="status" aria-live="polite" data-bd-status></p>
+    <p data-rv><a class="mn-btn mn-btn--ghost" href="#/daily">{s.back}</a></p>
+  </div>
+</section>
+
+<style is:global>
+  .bd-shelf { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+  .bd-track { position: relative; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  .bd-track h2 { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.35; }
+  .bd-track p { margin: 0; line-height: 1.55; }
+  .bd-medals { display: flex; gap: 14px; margin: 6px 0 2px; }
+  .bd-medal { display: grid; justify-items: center; gap: 6px; flex: 1; min-width: 0; font-size: 13px; font-weight: 700; text-align: center; }
+  .bd-medal__disc { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, currentColor 45%, transparent); background: transparent; font-size: 20px; font-weight: 800; }
+  .bd-medal[data-earned] .bd-medal__disc { border: 2px solid var(--ink, currentColor); background: var(--amber, #ffbf3c); color: var(--ink, #16264a); box-shadow: 3px 3px 0 var(--ink, currentColor); }
+  .bd-bar { height: 12px; border: 2px solid currentColor; border-radius: 99px; overflow: hidden; background: transparent; }
+  .bd-bar > span { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--amber, #ffbf3c) 0 10px, color-mix(in srgb, var(--amber, #ffbf3c) 70%, transparent) 10px 20px); }
+  .bd-value { font-weight: 700; }
+  .bd-empty { margin: 0 0 14px; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .bd-bar > span { transition: none; } }
+</style>
+
+<script>
+  import { standings, statsFrom, type Standing, type Track } from './logic';
+  import { en, ar } from './strings';
+  import { todayKey } from '../flashcards/logic';
+  import { FIXED_KEY } from '../mistake-notebook/logic';
+
+  const root = document.querySelector<HTMLElement>('[data-bd]');
+  if (root) init(root);
+
+  function init(root: HTMLElement) {
+    const s = root.dataset.lang === 'ar' ? ar : en;
+    const list = root.querySelector<HTMLElement>('[data-bd-list]')!;
+    const empty = root.querySelector<HTMLElement>('[data-bd-empty]')!;
+    const status = root.querySelector<HTMLElement>('[data-bd-status]')!;
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    };
+    const fill = (text: string, vars: Record<string, string | number>) =>
+      text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+
+    const readRaw = () => {
+      const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+      return { daily: get('manara:daily'), cards: get('manara:flashcards'), focus: get('manara:focus-log'), fixed: get(FIXED_KEY) };
+    };
+
+    const unit = (track: Track, value: number) => fill(s[track].unit, { n: value });
+
+    const card = (st: Standing) => {
+      const info = s[st.track];
+      const li = el('li', 'kt-card bd-track');
+      li.append(el('h2', '', info.name), el('p', '', info.help));
+
+      const medals = el('div', 'bd-medals');
+      s.levels.forEach((name, i) => {
+        const earned = i < st.level;
+        const m = el('div', 'bd-medal');
+        if (earned) m.setAttribute('data-earned', '');
+        const disc = el('span', 'bd-medal__disc', earned ? String(i + 1) : '');
+        disc.setAttribute('aria-hidden', 'true');
+        const label = el('span', '', name);
+        label.append(el('span', 'mn-sr', earned ? ` ${fill(s.earned, { level: name })}` : ` ${s.none}`));
+        m.append(disc, label);
+        medals.append(m);
+      });
+
+      const bar = el('div', 'bd-bar');
+      bar.setAttribute('aria-hidden', 'true');
+      const fillEl = el('span');
+      fillEl.style.width = `${Math.round(st.share * 100)}%`;
+      bar.append(fillEl);
+
+      const value = el('p', 'bd-value', unit(st.track, st.value));
+      const next = el('p', '', st.next === null ? s.top : fill(s.next, { level: s.levels[st.level], n: st.next }));
+      li.append(medals, value, bar, next);
+      return li;
+    };
+
+    const draw = () => {
+      const stats = statsFrom(readRaw(), todayKey());
+      const all = standings(stats);
+      list.replaceChildren(...all.map(card));
+      const earned = all.reduce((n, st) => n + st.level, 0);
+      empty.hidden = all.some((st) => st.value > 0);
+      status.textContent = fill(s.count, { n: earned });
+    };
+
+    draw();
+    // numbers change on other pages, so count again each time this page is opened
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/badges')) draw(); });
+  }
+</script>

@@ -42,6 +42,7 @@ export const meta: DemoMeta = {
       'Installable app that opens without a connection',
       'Privacy centre: see, export, restore or delete everything saved on the device',
       'Class notes: simple maths in notes, a ruled preview, and a link to share',
+      'Badges from real streaks, flashcards, focus time and mistakes fixed',
     ],
     ar: [
       'اختبار مستوى مع تصحيح فوري ومجموعة مقترحة',
@@ -67,12 +68,13 @@ export const meta: DemoMeta = {
       'تطبيق قابل للتثبيت يفتح دون إنترنت',
       'مركز الخصوصية: عرض كل ما حُفظ على الجهاز أو تصديره أو استعادته أو حذفه',
       'ملاحظات الحصة: معادلات بسيطة في الملاحظة، ومعاينة كدفتر مسطّر، ورابط للمشاركة',
+      'شارات من سلاسل الأيام والبطاقات ووقت التركيز والأخطاء التي أصلحتها',
     ],
   },
-  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort', 'offline', 'privacy', 'class-notes'],
+  views: ['', 'courses', 'quiz', 'teachers', 'enrol', 'portal', 'planner', 'flashcards', 'average', 'focus', 'formulas', 'timetable', 'compare', 'daily', 'notebook', 'graph', 'comfort', 'offline', 'privacy', 'class-notes', 'badges'],
   pages: {
-    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings', 'Offline app', 'Privacy centre', 'Class notes'],
-    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'ملاحظات الحصة'],
+    en: ['Home', 'Courses', 'Placement quiz', 'Teachers', 'Enrol', 'Parent portal', 'Study planner', 'Flashcards', 'Average calculator', 'Focus timer', 'Formula sheets', 'Timetable builder', 'Compare groups', 'Question of the day', 'Mistake notebook', 'Graph plotter', 'Comfort settings', 'Offline app', 'Privacy centre', 'Class notes', 'Badges'],
+    ar: ['الرئيسية', 'الدورات', 'اختبار المستوى', 'المعلمون', 'التسجيل', 'بوابة الأهالي', 'مخطط المذاكرة', 'البطاقات التعليمية', 'حاسبة المعدل', 'مؤقت التركيز', 'أوراق القوانين', 'منشئ الجدول', 'قارن المجموعات', 'سؤال اليوم', 'دفتر الأخطاء', 'راسم الدوال', 'إعدادات الراحة', 'التطبيق دون إنترنت', 'مركز الخصوصية', 'ملاحظات الحصة', 'الشارات'],
   },
   palette: [
     { name: { en: 'Ink blue', ar: 'أزرق الحبر' }, hex: '#16264a' },

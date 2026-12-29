@@ -42,7 +42,7 @@ const s = strings[lang];
 
 <script>
   import { QUESTIONS, isCorrect, type DailyItem } from '../daily-question/logic';
-  import { cleanMistakes, practise, sortMistakes, type Mistake } from './logic';
+  import { cleanMistakes, countFixed, FIXED_KEY, practise, sortMistakes, type Mistake } from './logic';
   import { strings } from './strings';
 
   const root = document.querySelector<HTMLElement>('[data-nb]');
@@ -210,8 +210,12 @@ const s = strings[lang];
       const item = itemFor(current.id);
       if (!item) return;
       const right = isCorrect(item, pick);
+      const before = list.length;
       list = practise(list, current.id, pick, todayIso());
       save();
+      if (right && list.length < before) {
+        try { window.localStorage.setItem(FIXED_KEY, String(countFixed(window.localStorage.getItem(FIXED_KEY)) + 1)); } catch { /* badges miss this one */ }
+      }
       answer = { id: current.id, pick, right };
       draw();
     });
