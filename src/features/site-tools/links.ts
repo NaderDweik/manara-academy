@@ -6,4 +6,5 @@ export const toolLinks: ToolLink[] = [
   { hash: '#/offline', en: 'Use offline', ar: 'الاستخدام دون إنترنت' },
   { hash: '#/privacy', en: 'Your data', ar: 'بياناتك' },
   { hash: '#/class-notes', en: 'Class notes', ar: 'ملاحظات الحصة' },
+  { hash: '#/badges', en: 'Badges', ar: 'الشارات' },
 ];
